@@ -98,7 +98,9 @@ internal static class Program
         Expect(Wait(() => link.Hints!.Count == 2), "the mod's connection heard of both hints without asking again");
         ServerHint? runHint = link.Hints!.FirstOrDefault(h => h.Location == who.RunCheck);
         Expect(runHint != null && runHint.LocationIsMine && runHint.ItemIsMine && !runHint.Found
-            && runHint.Finder == args[1] && runHint.Receiver == args[1] && list.AllItems().Contains(runHint.Item),
+            && runHint.Finder == args[1] && runHint.Receiver == args[1]
+            // the check may hold filler, which the mod's list does not name: any name the server's data resolved will do
+            && runHint.Item.Length > 0 && !runHint.Item.StartsWith("Item "),
             $"a hint names its item, check and players ({(runHint == null ? "none" : Tracker.HintText(runHint))})");
         Expect(Wait(() => tracker.Look().Hints.Count == 2, 3) && log.Lines.Count(l => l.StartsWith("Hint: your ")) == 2,
             "the tracker keeps both and said each once");

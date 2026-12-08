@@ -6,7 +6,7 @@ Three first guesses were wrong and were corrected in 0.2.0: the character is not
 
 ## Methods hooked (`Hooks.cs`)
 
-Most run after the game's method and only watch. Those that change the game are marked: `PlayerHealth.Tick` when a DeathLink has arrived, the three that run *before* the game's method and can stop it, and the two that edit a list the game returned. Each of them lets the game go on untouched when it fails or cannot read what it needs.
+Most run after the game's method and only watch. Those that change the game are marked: `PlayerHealth.Tick` when a DeathLink has arrived, the three that run *before* the game's method and can stop it, the two that edit a list the game returned, and `BackEscape.Update` while the connection window is open. Each of them lets the game go on untouched when it fails or cannot read what it needs.
 
 | Method | Used for | Since |
 |---|---|---|
@@ -33,6 +33,7 @@ Most run after the game's method and only watch. Those that change the game are 
 | `UpgradePicker.ShuffleUpgrades(EEncounter)` | A level-up's offers are on screen: **dims** the locked ones (a `CanvasGroup` on the button, alpha 0.3). Looked at again a few times a second while the picker is shown | 0.3.1 |
 | `UpgradePicker.SelectUpgrade(IUpgradable, List<StatModifier>, UpgradeButton, ERarity)`, before | **Stops** picking a locked weapon or tome, unless the picker is in banish mode or the other offers cannot be read. When every offer is locked, the pick is stopped and the mod calls `LevelupScreen.Skip()` at its next turn, then `CloseLevelupScreen()` if the offers are still there a second later | 0.3.1; the skip since 0.3.4 |
 | `LevelupScreen.GetShopToolPrice(int)` | **Returns 0** while every offer on screen is locked, so Skip (and Refresh, Banish: the game has one price method for all three) is free there; `RefreshUtilityButtons()` is called when that begins. That this method prices the Skip button is assumed from its name | 0.3.4 |
+| `BackEscape.Update()`, before | **Skipped** while the connection window is open, so `Esc` closes the window and does not also go back in the menu behind it. That this method is where the game acts on its "back" key is taken from its name and shape (a `MonoBehaviour` with only an `Update`); not confirmed on the game | 0.7.0 |
 
 The traps (0.6.0) need no hook of their own: they are carried out from the per-frame turn below.
 
@@ -82,6 +83,20 @@ A run is told from the menus by the player object being alive: `UnityEngine.Obje
 Unity and TextMeshPro members used, all by name: `GameObject(string)`, `AddComponent<T>()`, `SetActive`, `transform`; `Object.DontDestroyOnLoad`; `Canvas.renderMode`, `sortingOrder`; `CanvasScaler.uiScaleMode`, `referenceResolution`, `matchWidthOrHeight`; `Image.color`, `raycastTarget`, `rectTransform`; `RectTransform.SetParent`, `anchorMin`, `anchorMax`, `pivot`, `anchoredPosition`, `sizeDelta`, `offsetMin`, `offsetMax`; `TextMeshProUGUI.text`, `fontSize`, `alignment`, `enableWordWrapping`, `richText`, `font`, `GetPreferredValues(string, float, float)`; `Input.GetKeyDown(KeyCode)`, `Input.GetKey(KeyCode)`. The overlay has been seen on screen on the real game.
 
 Moving it (0.6.0) sets the same four members it is first placed with (`anchorMin`, `anchorMax`, `pivot`, `anchoredPosition`) on the panel that is already there; nothing is built again. The move key is read like the view key.
+
+## The connection window (`Keyboard.cs`, `ConnectWindow.cs`)
+
+The window (0.7.0) is a second panel built by `Screen.cs` exactly as the tracker's is, drawn in front of it (`Canvas.sortingOrder` 30010 against 30000). It has no input field of the game's or of TextMeshPro's: the mod reads the keyboard itself and writes the text into the panel. Unity members used, by name:
+
+| Member | Used for |
+|---|---|
+| `Input.inputString` | What was typed this frame, in the player's keyboard layout. If it is missing, or stays empty over three frames in which a key went down, the keys are read one by one with `Input.GetKeyDown(KeyCode)` and taken as a US layout |
+| `Input.GetKeyDown(KeyCode)`, `Input.GetKey(KeyCode)` | `Tab`, `Return`, `KeypadEnter`, `Escape`, `Delete`, the arrows, `LeftControl`/`RightControl` with `V`, `LeftShift`/`RightShift`, `JoystickButton0`–`3` |
+| `Time.frameCount` | Taking a frame's typing once, although several hooks give the mod a turn in the same frame |
+| `GUIUtility.systemCopyBuffer` (`UnityEngine.IMGUIModule`) | Pasting |
+| `EventSystems.EventSystem.current.sendNavigationEvents` | Set to false while the window is open and back to true when it closes, and only if it was true: keeps the menu behind from moving its selection or pressing its selected button on the same keys |
+
+`Input.GetKeyDown` is known to work on the game (the tracker's key). The other four have not been used on the game yet. The game's menus are driven by Rewired's `RewiredStandaloneInputModule`, seen in megabonk-together's reference copy of the game's interface; that this module honours `sendNavigationEvents` as Unity's own does is assumed.
 
 ## Names matched (`make_data.py`)
 

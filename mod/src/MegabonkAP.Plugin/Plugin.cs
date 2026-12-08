@@ -41,6 +41,11 @@ namespace MegabonkAP.Plugin
                 "Your slot name: the name in your YAML. Nothing is sent while this is empty.");
             ConfigEntry<string> password = Config.Bind("Archipelago", "Password", "",
                 "The room's password, if it has one.");
+            ConfigEntry<string> connectKey = Config.Bind("Archipelago", "ConnectKey", "F9",
+                "The key that opens a window in the game's menus for typing the three settings above, as a Unity key name. None: no key.");
+            ConfigEntry<string> connectPad = Config.Bind("Archipelago", "ConnectControllerButtons", "JoystickButton8+JoystickButton5",
+                "Controller buttons that open that window when held together, as Unity key names joined by +. "
+                + "The default is clicking the left stick while holding the right bumper (L3+RB on an Xbox-style pad). None: no buttons.");
             ConfigEntry<bool> strict = Config.Bind("Rules", "Strict", true,
                 "On: a check only counts when you hold the items the world's rules ask for (the character, the map tier, "
                 + "the weapon or tome). Off: everything you do counts.");
@@ -108,22 +113,26 @@ namespace MegabonkAP.Plugin
             // a run and the menus each have their own place: what is free in one is covered in the other
             _corner = () => Overlay.ParsePosition(reader.Playing ? corner.Value : menuCorner.Value, reader.Playing ? "MiddleLeft" : "TopCenter");
             Screen? made = null;
+            ConnectWindow? connect = null;
             var screen = made = new Screen(log, finder, _corner(), fontSize.Value, width.Value,
+                (connectKey.Value + ", " + connectPad.Value, () => connect?.Toggle()),
                 (key.Value + ", " + pad.Value, () =>
                 {
+                    if (connect?.Open == true) return;          // the keys belong to the window while it is open
                     _mode = Overlay.Next(_mode);
                     mode.Value = Overlay.ModeName(_mode);       // remembered for the next start
                     RenderOverlay();
                 }),
                 (moveKey.Value + ", " + movePad.Value, () =>
                 {
+                    if (connect?.Open == true) return;
                     ConfigEntry<string> place = reader.Playing ? corner : menuCorner;
                     place.Value = Overlay.NextPosition(_corner());  // remembered for the next start
                     if (made != null) made.Corner = _corner();
                 }));
             _screen = screen;
             _list = list;
-            _slotSet = !string.IsNullOrWhiteSpace(slot.Value);
+            _slot = slot;
             bool none(string s) => s.Trim().Length == 0 || s.Trim().Equals("none", StringComparison.OrdinalIgnoreCase);
             string name(string keyValue, string padValue, string usual, string usualName)
             {
@@ -132,14 +141,54 @@ namespace MegabonkAP.Plugin
             }
             _keyName = name(key.Value, pad.Value, "JoystickButton8+JoystickButton9", "both sticks");
             _moveKeyName = name(moveKey.Value, movePad.Value, "JoystickButton8+JoystickButton4", "left stick + LB");
-            Hooks.AttachFrames(harmony, screen, finder, log);
+            _connectKeyName = name(connectKey.Value, connectPad.Value, "JoystickButton8+JoystickButton5", "left stick + RB");
+
+            // the window for typing the server, slot and password: a panel of its own, in front of the tracker
+            var window = new Screen(log, finder, "MiddleCenter", fontSize.Value + 2, Math.Max(width.Value, 760))
+            {
+                Title = "Connection window", Order = 30010, Opacity = 0.94f, Every = 0,
+            };
+            ArchipelagoLink link = _link;
+            Tracker tracker = _tracker;
+            connect = new ConnectWindow(log, new Keyboard(log, finder.Find), window,
+                inMenu: () => !reader.Playing,
+                current: () => new ConnectWindow.Target(server.Value, slot.Value, password.Value),
+                connect: target =>
+                {
+                    server.Value = target.Server;               // written to the settings file: remembered for the next start
+                    slot.Value = target.Slot;
+                    password.Value = target.Password;
+                    _connecting = true;
+                    // dropping the old connection and making the new one can take seconds: never on the game's own thread
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        try
+                        {
+                            link.Use(target.Server, target.Slot, target.Password);
+                            Tick(wait: true);
+                        }
+                        catch (Exception problem) { Log.LogWarning($"Archipelago: {problem.Message}"); }
+                        finally { _connecting = false; }
+                    });
+                },
+                state: () => new ConnectWindow.State(link.Connected, _connecting, link.LastProblem),
+                say: text => tracker.Say(text),
+                key: connectKey.Value.Trim().Length == 0 || connectKey.Value.Trim().Equals("none", StringComparison.OrdinalIgnoreCase) ? null : connectKey.Value.Trim());
+            Hooks.Typing = () => connect.Open;
+            Hooks.AttachFrames(harmony, () =>
+            {
+                screen.Pump();
+                connect.Pump();
+                window.Pump();
+            }, finder, log);
             // the text is made away from the game's thread; the game's thread only puts it on screen
             _overlayTimer = new Timer(_ => RenderOverlay(), null, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(400));
 
             if (probe.Value && game != null) WriteProbe(game, log);
 
             if (string.IsNullOrWhiteSpace(slot.Value))
-                log.Warn($"No slot name is set. Put yours in {Path.Combine(Paths.ConfigPath, Id + ".cfg")} and start the game again.");
+                log.Warn($"No slot name is set. Press {(_connectKeyName.Length > 0 ? _connectKeyName : "the connect key")} in the game's menus to type it in, "
+                    + $"or put it in {Path.Combine(Paths.ConfigPath, Id + ".cfg")} and start the game again.");
 
             // connecting can take seconds, so it never happens on the game's own thread
             _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10));
@@ -153,9 +202,14 @@ namespace MegabonkAP.Plugin
             return true;
         }
 
-        private void Tick()
+        /// <summary>wait: when a try is still running, wait for it and then try again, instead of leaving it at that.</summary>
+        private void Tick(bool wait = false)
         {
-            if (Interlocked.Exchange(ref _busy, 1) == 1) return;        // the last try is still running
+            while (Interlocked.Exchange(ref _busy, 1) == 1)             // the last try is still running
+            {
+                if (!wait) return;
+                Thread.Sleep(50);
+            }
             try
             {
                 if (_link == null) return;
@@ -175,9 +229,11 @@ namespace MegabonkAP.Plugin
 
         private Screen? _screen;
         private CheckList? _list;
-        private bool _slotSet;
+        private ConfigEntry<string>? _slot;
+        private volatile bool _connecting;  // the connection window asked for a connection that has not come to anything yet
         private string _keyName = "";
         private string _moveKeyName = "";
+        private string _connectKeyName = "";
         private Func<string>? _corner;      // where the overlay belongs right now
 
         private void RenderOverlay()
@@ -190,7 +246,9 @@ namespace MegabonkAP.Plugin
                 string? hint = screen.KeyWorks && _keyName.Length > 0 ? _keyName : null;
                 string? moveHint = screen.KeyWorks && _moveKeyName.Length > 0 ? _moveKeyName : null;
                 if (_corner != null) screen.Corner = _corner();
-                screen.Text = Overlay.Render(_tracker.Look(), _list, _mode, DateTime.UtcNow, _slotSet, hint, moveHint);
+                string? connectHint = screen.KeyWorks && _connectKeyName.Length > 0 ? _connectKeyName : null;
+                bool slotSet = !string.IsNullOrWhiteSpace(_slot?.Value);
+                screen.Text = Overlay.Render(_tracker.Look(), _list, _mode, DateTime.UtcNow, slotSet, hint, moveHint, connectHint);
             }
             catch (Exception problem)
             {

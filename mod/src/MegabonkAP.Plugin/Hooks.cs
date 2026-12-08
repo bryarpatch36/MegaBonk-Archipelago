@@ -48,6 +48,7 @@ namespace MegabonkAP.Plugin
             new("UpgradePicker", "ShuffleUpgrades", 1, nameof(AfterShuffleUpgrades), "dimming locked level-up offers"),
             new("UpgradePicker", "SelectUpgrade", 4, null, "refusing a locked level-up offer", nameof(BeforeSelectUpgrade)),
             new("LevelupScreen", "GetShopToolPrice", 1, nameof(AfterToolPrice), "a free Skip when every level-up offer is locked"),
+            new("BackEscape", "Update", 0, null, "keeping Esc in the connection window from also going back in the menu behind it", nameof(BeforeBackEscape)),
         };
 
         // Any one of these gives the overlay its turn on the game's own thread, in menus and in a run.
@@ -66,7 +67,10 @@ namespace MegabonkAP.Plugin
 
         private static GameReader? _reader;
         private static ILog? _log;
-        private static Screen? _screen;
+        private static Action? _everyFrame;
+
+        /// <summary>Whether the connection window is open and taking the keys. Set by the plugin.</summary>
+        public static Func<bool>? Typing { get; set; }
         private static bool _runRefused;        // StartNewMap was stopped: what runs after it must not count a run
         private static readonly HashSet<string> Failed = new();
 
@@ -85,10 +89,14 @@ namespace MegabonkAP.Plugin
             return attached;
         }
 
-        /// <summary>Give the overlay its turn every frame. Returns how many of the game's per-frame methods were found.</summary>
-        public static int AttachFrames(Harmony harmony, Screen screen, TypeFinder finder, ILog log)
+        /// <summary>
+        /// Give what is drawn on screen its turn every frame: everyFrame runs on the game's own
+        /// thread, possibly several times in a frame. Returns how many of the game's per-frame
+        /// methods were found.
+        /// </summary>
+        public static int AttachFrames(Harmony harmony, Action everyFrame, TypeFinder finder, ILog log)
         {
-            _screen = screen;
+            _everyFrame = everyFrame;
             int attached = 0;
             foreach (Hook hook in Frames)
             {
@@ -189,11 +197,23 @@ namespace MegabonkAP.Plugin
             catch (Exception) { /* the game's own price stands */ }
         }
 
+        /// <summary>BackEscape.Update(), before the game acts on it: the game's own "back" key. False while the connection window has the keys.</summary>
+        private static bool BeforeBackEscape()
+        {
+            try { return Typing == null || !Typing(); }
+            catch (Exception) { return true; }
+        }
+
         private static long _nextOffersLook;
 
         private static void AfterFrame()
         {
-            _screen?.Pump();
+            try { _everyFrame?.Invoke(); }
+            catch (Exception problem)
+            {
+                if (Failed.Add(nameof(AfterFrame) + problem.GetType().Name))
+                    _log?.Warn($"The on-screen turn failed and is skipped: {problem.GetType().Name}: {problem.Message}");
+            }
             long now = Environment.TickCount64;
             if (now < _nextOffersLook) return;
             _nextOffersLook = now + 300;

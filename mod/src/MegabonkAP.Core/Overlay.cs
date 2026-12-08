@@ -54,16 +54,19 @@ namespace MegabonkAP.Core
         /// <summary>
         /// The overlay's text. slotSet: a slot name is configured. key: the key that changes the
         /// view, moveKey: the key that moves the overlay; each is shown as a hint, or null when
-        /// there is none.
+        /// there is none. connectKey: the key that opens the connection window, named while there
+        /// is no connection and the game is in its menus.
         /// </summary>
-        public static string Render(Tracker.Snapshot s, CheckList list, int mode, DateTime now, bool slotSet = true, string? key = null, string? moveKey = null)
+        public static string Render(Tracker.Snapshot s, CheckList list, int mode, DateTime now, bool slotSet = true, string? key = null,
+            string? moveKey = null, string? connectKey = null)
         {
             if (mode == Hidden) return "";
             var text = new StringBuilder();
 
             text.Append($"<b><color={Head}>Archipelago</color></b>  ");
-            if (!slotSet) text.Append($"<color={Bad}>no slot name set</color>");
-            else if (!s.ItemsKnown) text.Append($"<color={Bad}>not connected</color>");
+            string connect = connectKey != null && !s.InRun ? $"  <color={Dim}>{connectKey}: type the server and slot</color>" : "";
+            if (!slotSet) text.Append($"<color={Bad}>no slot name set</color>{connect}");
+            else if (!s.ItemsKnown) text.Append($"<color={Bad}>not connected</color>{connect}");
             else
             {
                 text.Append($"{s.Done}/{s.Total} checks");

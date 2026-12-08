@@ -20,6 +20,7 @@ Version 0.6.0. It has been played on the real game up to version 0.4.1. The game
 | Moving the tracker (0.6.0): the move key, and a place of its own in the menus | Not confirmed on the game. The key is read the same way as the view key, which works there |
 | Traps (0.6.0) | Receiving them and carrying each out exactly once, also after a restart and on another computer: works against a local Archipelago 0.6.8 server. What each does in the game is not confirmed on the game: see [Traps](#traps) |
 | Hints in the tracker (0.7.0) | Hearing of the slot's hints when connecting and as they are made, and dropping one when its check is done: works against a local Archipelago 0.6.8 server. How they read on screen is tested against stand-ins, not seen in the game |
+| Typing the server, slot and password in the game (0.7.0) | The window's own behaviour is tested against stand-ins, and changing the settings of a running connection works against a local Archipelago 0.6.8 server. Not tried on the game: whether the game delivers typed text, and whether the menu behind the window holds still while you type |
 | DeathLink | Works on the real game (0.3.3 and later) |
 | The miniboss hunt | Works on the real game (0.4.1) |
 | Graveyard checks (the Crypt Keys, Big Bob) | Tested against stand-ins, not confirmed on the game |
@@ -36,8 +37,8 @@ Version 0.6.0. It has been played on the real game up to version 0.4.1. The game
 1. **Back up your save and consider the leaderboard.** Megabonk has online leaderboards, and community guides say modded play can get scores flagged. Check the game's own setting for uploading scores before playing modded.
 2. In r2modman, select Megabonk and a profile, then **Settings → Import local mod** and pick the zip. Gale has the same under **File → Import local mod**. BepInEx (`BepInExPack_IL2CPP`) is named as a dependency; install it from the Online tab if the manager does not add it.
 3. Start the game once and close it. BepInEx sets itself up on that first start, which takes a few minutes, and the mod's settings file appears.
-4. Set `Server` and `Slot` in the manager's config editor (`megabonk.archipelago.cfg`).
-5. Start the game with the room running.
+4. Set `Server` and `Slot` in the manager's config editor (`megabonk.archipelago.cfg`), or leave them and type them in the game (step 5).
+5. Start the game with the room running. In the menus, `F9` opens a window for the server, the slot name and the password: see [Connecting from inside the game](#connecting-from-inside-the-game).
 
 ### Installing it by hand
 
@@ -52,17 +53,21 @@ A mod manager is not required. The mod is four `.dll` files that BepInEx loads f
    Slot = Bonker
    ```
 
+   Or leave the file alone and press `F9` in the game's menus.
+
 Install it one way or the other, not both, or the mod loads twice. The runs recorded in the status table above were made through r2modman; a by-hand install on a BepInEx set up without a mod manager uses the same files but has not been tried.
 
 ## Settings
 
-`BepInEx/config/megabonk.archipelago.cfg`, created on first start.
+`BepInEx/config/megabonk.archipelago.cfg`, created on first start. `Server`, `Slot` and `Password` can also be typed in the game; the other settings are read when the game starts.
 
 | Setting | Default | Does |
 |---|---|---|
 | `Server` | `archipelago.gg:38281` | Address and port of the room |
 | `Slot` | empty | Your slot name. Nothing is sent while it is empty |
 | `Password` | empty | The room's password, if any |
+| `ConnectKey` | `F9` | The key that opens the connection window in the menus, as a Unity key name. `None`: no key |
+| `ConnectControllerButtons` | `JoystickButton8+JoystickButton5` | Controller buttons that open it when held together: by default clicking the left stick while holding the right bumper. `None`: no buttons |
 | `Strict` | on | A check only counts when you hold what the world's rules ask for: the character, the map tier, the weapon (or it is your character's own) or the tome. Off: everything counts |
 | `Lock` | on | With `Strict` on: what you do not hold cannot be used. A locked character, map or tier cannot be started, and locked weapons and tomes cannot be picked at a level-up; when a level-up offers nothing else, skipping it is free. Nothing is locked until the server has said what you hold. Off: anything can be used, it just does not count |
 | `DeathLink` | on | Follows the `death_link` option of your YAML. Off: never |
@@ -77,6 +82,30 @@ Install it one way or the other, not both, or the mod loads twice. The runs reco
 | `Probe` | on | Writes `BepInEx/MegabonkAP-probe.txt` at every start: the names in the game's code. It calls and changes nothing. Worth attaching to a report after a game update |
 
 Checks earned while the server is unreachable are kept in `BepInEx/config/MegabonkAP.state.json` and sent on the next connection to the same seed and slot.
+
+## Connecting from inside the game
+
+In the menus, `F9` (or clicking the left stick while holding the right bumper) opens a window with three fields: the server, the slot name and the password. It starts with what the settings file holds.
+
+| Key | Controller | Does |
+|---|---|---|
+| `Tab`, `Down` / `Shift+Tab`, `Up` | `Y` | Next field / the one before |
+| `Enter` | `A` | Connect with what the fields hold |
+| `Ctrl+V` | `X` | Paste the clipboard into the field |
+| `Delete` | | Empty the field |
+| `Backspace` | | Take one character off its end |
+| `Esc`, or `F9` again | `B` | Close the window without connecting |
+
+- `Enter` writes the three values to the settings file, drops the connection there was, and connects with the new ones. The window says how that went: `Connected as Bonker. These settings are saved.`, after which it closes by itself, or the server's reason, such as a slot name the room does not have. A password is shown as stars; in the settings file it is plain text, as before.
+- It only opens in the menus, and closes if a run begins. During a run the key says so on the tracker.
+- Connecting to another seed or slot is treated as it always was when the mod met a different seed: checks already sent stay sent, checks still waiting from an earlier session with the old seed are dropped, and checks earned since the game started that have not been sent yet go to the new one.
+- A controller can open the window, move through it, paste and connect, but it cannot type. Steam's on-screen keyboard counts as a keyboard to the game and may serve; that has not been tried.
+
+Not yet tried on the real game, and what happens if it does not hold:
+
+- **Typed text.** The mod reads Unity's `Input.inputString`, which follows your keyboard layout. If the game's build does not deliver it, the mod notices after three key presses and reads the keys one by one instead, as on a US keyboard: letters, digits, and `. : - _ / @`, with Shift. Pasting does not depend on either.
+- **The menu behind the window.** While the window is open the mod switches off the menus' own keyboard and controller navigation (`EventSystem.sendNavigationEvents`) and the game's "back" key (`BackEscape.Update`), and puts both back when it closes. If the game reads some key another way, the menu behind may react to it while you type. The mouse is not held back.
+- If the window cannot be drawn or read, it closes with a `Connection window: ...` line in the log, and after three such failures stays off. The settings file works as before.
 
 ## Hints
 
@@ -118,7 +147,7 @@ Lines from the mod in `BepInEx/LogOutput.log` start with `[Info :MegabonkAP]` or
 
 | Line | Meaning |
 |---|---|
-| `MegabonkAP 0.6.0 loaded: 21 of 21 hooks attached` | Every game method was found. Fewer: a `Hook missing:` line above it names each one and what the type has instead |
+| `MegabonkAP 0.6.0 loaded: 22 of 22 hooks attached` | Every game method was found. Fewer: a `Hook missing:` line above it names each one and what the type has instead |
 | `Connected to ... as ...: N of M checks done.` | The Archipelago side works |
 | `Run started: Forest Tier 1` | The run's map and tier were read |
 | `Playing as Fox.` | The character was read, a moment after the run started |
@@ -136,6 +165,8 @@ Lines from the mod in `BepInEx/LogOutput.log` start with `[Info :MegabonkAP]` or
 | `Trap - Slow has been waiting for over a minute: ...` | Written once, with the reason: during a run the game stayed paused, a level-up stayed open, or the player stayed dead. In the menus a trap waits without a word |
 | `The server did not say which traps are already done; going by this computer's own record.` | The server's record could not be read; traps still work from `MegabonkAP.state.json` |
 | `This run does not count: ...` | The rules refused the run (see `Strict` above); not an error |
+| `No slot name is set. Press F9 in the game's menus to type it in, or ...` | Nothing is sent until there is a slot name |
+| `Connection window: on screen.` | The connection window was drawn. `Connection window: ...` followed by a reason means it was closed because of that; after three failures it switches itself off and the settings file is the way |
 | `Overlay: on screen.` | The tracker was drawn. `Overlay: ...` followed by a reason means it was not; after three failures it switches itself off and the game goes on |
 | `Calcium is locked: you do not hold Character - Calcium.` | A lock refused a character, map or tier. The same line shows on the overlay |
 | `Level-up weapons limited to the 3 of 14 you hold: ...` | Locked weapons (or tomes) were taken out of what the game may offer. Written when the outcome changes |
@@ -174,7 +205,7 @@ This copies four files to `BepInEx/plugins/MegabonkAP/`.
 ## How it is put together
 
 - `src/MegabonkAP.Core` holds everything that does not need the game: the Archipelago connection (`ArchipelagoLink`), the rules (`Tracker`), the names (`CheckList`, from `checks.json`, which `make_data.py` writes), and reading game objects by member name (`GameReader`, `Dyn`).
-- `src/MegabonkAP.Plugin` is the BepInEx plugin. It contains no game types. At start it finds twenty-one game methods by name (`Hooks.cs`) and runs a little code after each, or before the few it may stop; that code hands the game's object to `GameReader`. The overlay is drawn the same way: `Screen` finds Unity's and TextMeshPro's classes by name.
+- `src/MegabonkAP.Plugin` is the BepInEx plugin. It contains no game types. At start it finds twenty-two game methods by name (`Hooks.cs`) and runs a little code after each, or before the few it may stop; that code hands the game's object to `GameReader`. The overlay is drawn the same way: `Screen` finds Unity's and TextMeshPro's classes by name.
 - Because nothing is compiled against the game, a game update that renames a method costs one feature and a line in the log, not a mod that fails to load. The log names the missing member and lists what the object has instead.
 - [docs/hooks.md](docs/hooks.md) lists every game name the mod relies on.
 

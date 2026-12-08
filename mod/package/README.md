@@ -1,13 +1,13 @@
 # Megabonk Archipelago
 
-Connects Megabonk to an [Archipelago](https://archipelago.gg) multiworld: the mod watches the game and sends your checks by itself, locks what you do not hold yet, springs the traps you are sent, and shows a tracker on screen (`F8`, or clicking both sticks of a controller, changes its view; `F7`, or clicking the left stick while holding the left bumper, moves it). It goes with the `manual_megabonk_ap` world, on the same [Releases page](https://github.com/bryarpatch36/MegaBonk-Archipelago/releases).
+Connects Megabonk to an [Archipelago](https://archipelago.gg) multiworld: the mod watches the game and sends your checks by itself, locks what you do not hold yet, springs the traps you are sent, lets you type the server and slot in the game (`F9` in the menus), and shows a tracker on screen (`F8`, or clicking both sticks of a controller, changes its view; `F7`, or clicking the left stick while holding the left bumper, moves it). It goes with the `manual_megabonk_ap` world, on the same [Releases page](https://github.com/bryarpatch36/MegaBonk-Archipelago/releases).
 
 This is an unofficial fan project. It is not affiliated with or endorsed by vedinad or the Archipelago project.
 
 ## Setting it up
 
 1. Start the game once through the mod manager and close it. This creates the settings file.
-2. In the mod manager open the config editor and pick `megabonk.archipelago.cfg`. Set `Server` to your room's address and port, and `Slot` to your slot name. Nothing is sent while `Slot` is empty.
+2. In the mod manager open the config editor and pick `megabonk.archipelago.cfg`. Set `Server` to your room's address and port, and `Slot` to your slot name. Nothing is sent while `Slot` is empty. Or leave them and type them in the game: in the menus press `F9` (or click the left stick while holding the right bumper), fill in the fields and press `Enter`. What you type there is saved to the same file.
 3. Start the game with the room running. Lines from the mod in `BepInEx/LogOutput.log` start with `[Info :MegabonkAP]`.
 
 ## Settings
@@ -17,6 +17,8 @@ This is an unofficial fan project. It is not affiliated with or endorsed by vedi
 | `Server` | `archipelago.gg:38281` | Address and port of the room |
 | `Slot` | empty | Your slot name |
 | `Password` | empty | The room's password, if any |
+| `ConnectKey` | `F9` | Opens the window for those three in the game's menus. `None`: no key |
+| `ConnectControllerButtons` | `JoystickButton8+JoystickButton5` | Controller buttons that do the same when held together: by default the left stick clicked while the right bumper is held |
 | `Strict` | on | A check only counts when you hold what the world's rules ask for |
 | `Lock` | on | With `Strict` on: a character, map or tier you do not hold cannot be started, and weapons and tomes you do not hold cannot be picked. A level-up with only locked offers can be skipped for free |
 | `DeathLink` | on | Follows the `death_link` option of your YAML. Off: never |

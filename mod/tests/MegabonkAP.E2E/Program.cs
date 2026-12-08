@@ -161,6 +161,19 @@ internal static class Program
             "and is told on connecting of the hints made earlier, both found by now ("
             + (again.Hints == null ? "no answer" : string.Join("; ", again.Hints.Select(h => $"{h.Location}{(h.Found ? ", found" : "")}"))) + ")");
 
+        // 5b. the connection window's way of changing settings: a wrong slot name fails with a reason,
+        //     the right one then connects on the same link, and going back to the wrong one drops it
+        using (var typed = new ArchipelagoLink(list.Game, log) { Server = args[0], Slot = "Nobody" })
+        {
+            Expect(!typed.EnsureConnected() && typed.LastProblem != null && typed.LastProblem.Contains("Nobody"),
+                $"a slot name the room does not have is refused with a reason ({typed.LastProblem})");
+            typed.Use(args[0], args[1], "");
+            Expect(typed.LastProblem == null && typed.EnsureConnected() && typed.Connected && typed.LastProblem == null
+                && typed.Session == link.Session, "the right name, typed afterwards, connects");
+            typed.Use(args[0], "Nobody", "");
+            Expect(!typed.Connected && typed.Hints == null && !typed.EnsureConnected(), "changing the settings drops the connection made with the old ones");
+        }
+
         // 6. DeathLink (the seed has death_link on): a death on one connection reaches the other, both ways
         var tracker2 = new Tracker(list, again, log);
         again.EnsureConnected();

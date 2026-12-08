@@ -51,6 +51,29 @@ namespace MegabonkAP.Core
 
         public string? Session { get; private set; }
 
+        /// <summary>The last thing that went wrong, or null after a connection that worked.</summary>
+        public string? LastProblem
+        {
+            get { lock (_gate) return _lastProblem; }
+        }
+
+        /// <summary>
+        /// Take new settings and drop the connection made with the old ones; the next
+        /// EnsureConnected connects with these. It waits for a try that is under way, so call it
+        /// away from the game's own thread.
+        /// </summary>
+        public void Use(string server, string slot, string? password)
+        {
+            lock (_gate)
+            {
+                Server = server;
+                Slot = slot;
+                Password = password;
+                Drop();
+                _lastProblem = null;        // the same problem again is worth saying again
+            }
+        }
+
         public IReadOnlyList<string> ReceivedItems
         {
             get

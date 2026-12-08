@@ -8,7 +8,14 @@ namespace UnityEngine
     public struct Vector2 { public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } }
     public struct Color { public float r, g, b, a; public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
     public enum RenderMode { ScreenSpaceOverlay = 0, ScreenSpaceCamera = 1, WorldSpace = 2 }
-    public enum KeyCode { None = 0, Tab = 9, F8 = 289, JoystickButton8 = 338, JoystickButton9 = 339 }
+    public enum KeyCode
+    {
+        None = 0, Backspace = 8, Tab = 9, Return = 13, Escape = 27, Space = 32, Minus = 45, Period = 46, Alpha0 = 48, Alpha1 = 49,
+        Alpha2 = 50, Alpha3 = 51, Alpha8 = 56, Semicolon = 59, A = 97, B = 98, K = 107, V = 118, Delete = 127, KeypadEnter = 271,
+        UpArrow = 273, DownArrow = 274, F8 = 289, F9 = 290, RightShift = 303, LeftShift = 304, RightControl = 305, LeftControl = 306,
+        JoystickButton0 = 330, JoystickButton1 = 331, JoystickButton2 = 332, JoystickButton3 = 333, JoystickButton5 = 335,
+        JoystickButton8 = 338, JoystickButton9 = 339,
+    }
 
     public class Object
     {
@@ -80,6 +87,27 @@ namespace UnityEngine
         public static bool GetKeyDown(KeyCode key) => Down.Contains(key);
         public static bool GetKey(KeyCode key) => Down.Contains(key) || Held.Contains(key);
         public static bool GetKeyDown(string name) => false;
+        public static string inputString { get; set; } = "";       // what was typed in this frame
+    }
+
+    /// <summary>Unity's Input in a game whose build left the typed text out.</summary>
+    public static class InputWithoutText
+    {
+        public static bool GetKeyDown(KeyCode key) => Input.GetKeyDown(key);
+        public static bool GetKey(KeyCode key) => Input.GetKey(key);
+    }
+
+    public static class Time { public static int frameCount; }
+
+    public static class GUIUtility { public static string systemCopyBuffer { get; set; } = ""; }
+}
+
+namespace UnityEngine.EventSystems
+{
+    public class EventSystem : UnityEngine.Component
+    {
+        public static EventSystem? current;
+        public bool sendNavigationEvents { get; set; } = true;
     }
 }
 

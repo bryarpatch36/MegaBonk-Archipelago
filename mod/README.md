@@ -90,6 +90,8 @@ A seed generated with `traps: true` (the default) has 12 trap items. When one ar
 | `Trap - Slow` | 2 | Slowness for 10 seconds (`PlayerStatusEffects.SlowPlayer`) |
 | `Trap - Freeze` | 1 | Frozen in place for 3 seconds (`PlayerStatusEffects.FreezePlayer`) |
 
+The numbers in this section are the usual ones. The seed's YAML can change them (world 0.5.0 and later): how many of each trap are in the pool, the three durations, the size of a pack and of a swarm's stand-in crowd, and the two waiting times below. The [main README](../README.md#trap-options) lists the options. The mod reads them from the slot's data when it connects and writes `Trap settings of this seed: ...` to the log; with a seed from an older world it uses the usual numbers.
+
 - A trap needs a run with a living player. It arrives once the run has been going for 10 seconds, and never while the game is paused or a level-up is on screen. One that arrives in a menu waits for your next run: the tracker shows `Traps waiting: 2`.
 - Traps come one at a time, in the order they arrived, at least 15 seconds apart.
 - Each is carried out exactly once. Traps are numbered by their place among the items your slot has received; the highest number dealt with is kept in `MegabonkAP.state.json` and on the Archipelago server, so neither restarting the game nor playing on another computer brings one back.

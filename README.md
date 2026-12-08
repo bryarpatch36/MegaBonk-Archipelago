@@ -44,7 +44,7 @@ An APWorld is Python code that runs whenever Archipelago starts. Install this on
 - **Tomes.** At a level-up, pick only tomes whose `<name> Tome` item you hold. You start with two random tomes.
 - **Nothing you hold is offered.** Use a Refresh, Skip or Banish if you have one. If you have none, take anything: it is not a rule break, but it does not count toward that weapon's or tome's check.
 - **Maps and tiers.** `Progressive Forest Tier` and `Progressive Desert Tier` open one more tier of that map each time you receive one (first Tier 1, then Tier 2, then Tier 3). `Graveyard Access` opens the Graveyard. You start with Forest Tier 1.
-- **Traps** (option `traps`, on by default). `Trap - Miniboss`, `Swarm`, `Elite Pack`, `Poison`, `Slow`, `Freeze`: it happens in your run when the item arrives. One that arrives while you are in a menu waits for your next run. Traps need the mod; without it they do nothing.
+- **Traps** (option `traps`, on by default). `Trap - Miniboss`, `Swarm`, `Elite Pack`, `Poison`, `Slow`, `Freeze`: it happens in your run when the item arrives. One that arrives while you are in a menu waits for your next run. Traps need the mod; without it they do nothing. The YAML also says how many of each kind there are and how hard they hit: see [Trap options](#trap-options).
 - **Everything else is free.** Items found in a run, shrines, chests, statues, the Microwave, Shady Guys and the shop's permanent upgrades are not restricted.
 - **Goal.** Complete the chosen tier on both Forest and Desert: `tier 1 bosses`, `tier 2 bosses` (the default) or `tier 3 bosses`.
 - **DeathLink** (off by default). The Manual Client gets a Death Link button: press it when you die, and when someone else dies, end your run.
@@ -77,7 +77,22 @@ If you are sent a character, weapon, tome or map tier that your save has not unl
 
 With the defaults that is 125 checks. The item pool is 21 characters, 30 weapons, 23 tomes, 3 Forest tiers, 3 Desert tiers and `Graveyard Access` (81 items, 4 of them given at the start), and 12 traps: 3 Swarm, 2 each of Miniboss, Elite Pack, Poison and Slow, and 1 Freeze. The remaining checks hold `Bonk`, a filler item that does nothing.
 
-`traps: false` in the YAML takes the 12 traps out. In a seed with fewer checks than items (everything else switched off leaves 84 checks for 88 items) Manual leaves out some traps to fit. Manual's own `filler_traps` option (0 by default) turns that percentage of the `Bonk` filler into more traps.
+`traps: false` in the YAML takes the traps out, whatever the `trap_count` options say. In a seed with fewer checks than items (everything else switched off leaves 84 checks for 88 items) Manual leaves out some traps to fit. Manual's own `filler_traps` option (0 by default) turns that percentage of the `Bonk` filler into more traps.
+
+### Trap options
+
+All of these are in [Bonker.yaml](Bonker.yaml) with their usual values. They need world 0.5.0; a seed generated with an older world has the usual values.
+
+| Option | Usual | Range | Does |
+|---|---|---|---|
+| `trap_count_miniboss`, `trap_count_swarm`, `trap_count_elite_pack`, `trap_count_poison`, `trap_count_slow`, `trap_count_freeze` | 2, 3, 2, 2, 2, 1 | 0 to 10 | How many of that trap are in the item pool. 0 leaves that kind out |
+| `trap_slow_seconds`, `trap_freeze_seconds`, `trap_poison_seconds` | 10, 3, 8 | 1 to 60, 1 to 15, 1 to 60 | How long that trap lasts |
+| `trap_pack_size` | 6 | 1 to 30 | Enemies in an Elite Pack trap |
+| `trap_swarm_size` | 20 | 5 to 60 | Enemies in a Swarm trap on a stage that has no swarm of its own |
+| `trap_delay` | 10 | 0 to 120 | Seconds a run must have been going before a trap may arrive |
+| `trap_gap` | 15 | 1 to 300 | Seconds between two traps |
+
+The counts change the item pool, so they take effect when the seed is generated. The other seven are read by the mod from the slot's data when it connects; the world itself does nothing with them.
 
 So that nobody is asked for a long run with nothing in hand, the generator only expects a Tier 2 completion (and Big Bob) once you hold 3 weapons and 5 tomes, and a Tier 3 completion (and Spooky Steve) once you hold 6 weapons and 9 tomes. The miniboss hunt follows the same steps: beyond 10 minibosses is expected with 3 weapons and 5 tomes, beyond 25 with 6 and 9.
 

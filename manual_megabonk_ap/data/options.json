@@ -44,9 +44,153 @@
       "type": "Toggle",
       "display_name": "Trap items",
       "description": [
-        "Adds 12 traps to the item pool: a miniboss, a swarm, a pack of elites, poison, slowness or a freeze arrives in your run when the item does. They need the mod; without it they do nothing."
+        "Adds traps to the item pool (12 unless the trap_count options say otherwise): a miniboss, a swarm, a pack of elites, poison, slowness or a freeze arrives in your run when the item does. They need the mod; without it they do nothing."
       ],
-      "default": true
+      "default": true,
+      "group": "Traps"
+    },
+    "trap_count_miniboss": {
+      "type": "Range",
+      "display_name": "Miniboss traps in the pool",
+      "description": [
+        "How many 'Trap - Miniboss' items are in the item pool when traps are on. 0 leaves that kind out."
+      ],
+      "range_start": 0,
+      "range_end": 10,
+      "default": 2,
+      "group": "Traps"
+    },
+    "trap_count_swarm": {
+      "type": "Range",
+      "display_name": "Swarm traps in the pool",
+      "description": [
+        "How many 'Trap - Swarm' items are in the item pool when traps are on. 0 leaves that kind out."
+      ],
+      "range_start": 0,
+      "range_end": 10,
+      "default": 3,
+      "group": "Traps"
+    },
+    "trap_count_elite_pack": {
+      "type": "Range",
+      "display_name": "Elite Pack traps in the pool",
+      "description": [
+        "How many 'Trap - Elite Pack' items are in the item pool when traps are on. 0 leaves that kind out."
+      ],
+      "range_start": 0,
+      "range_end": 10,
+      "default": 2,
+      "group": "Traps"
+    },
+    "trap_count_poison": {
+      "type": "Range",
+      "display_name": "Poison traps in the pool",
+      "description": [
+        "How many 'Trap - Poison' items are in the item pool when traps are on. 0 leaves that kind out."
+      ],
+      "range_start": 0,
+      "range_end": 10,
+      "default": 2,
+      "group": "Traps"
+    },
+    "trap_count_slow": {
+      "type": "Range",
+      "display_name": "Slow traps in the pool",
+      "description": [
+        "How many 'Trap - Slow' items are in the item pool when traps are on. 0 leaves that kind out."
+      ],
+      "range_start": 0,
+      "range_end": 10,
+      "default": 2,
+      "group": "Traps"
+    },
+    "trap_count_freeze": {
+      "type": "Range",
+      "display_name": "Freeze traps in the pool",
+      "description": [
+        "How many 'Trap - Freeze' items are in the item pool when traps are on. 0 leaves that kind out."
+      ],
+      "range_start": 0,
+      "range_end": 10,
+      "default": 1,
+      "group": "Traps"
+    },
+    "trap_slow_seconds": {
+      "type": "Range",
+      "display_name": "Slow trap: seconds",
+      "description": [
+        "How long a Slow trap slows you. Read by the mod."
+      ],
+      "range_start": 1,
+      "range_end": 60,
+      "default": 10,
+      "group": "Traps"
+    },
+    "trap_freeze_seconds": {
+      "type": "Range",
+      "display_name": "Freeze trap: seconds",
+      "description": [
+        "How long a Freeze trap holds you in place. Read by the mod."
+      ],
+      "range_start": 1,
+      "range_end": 15,
+      "default": 3,
+      "group": "Traps"
+    },
+    "trap_poison_seconds": {
+      "type": "Range",
+      "display_name": "Poison trap: seconds",
+      "description": [
+        "How long a Poison trap poisons you. Read by the mod."
+      ],
+      "range_start": 1,
+      "range_end": 60,
+      "default": 8,
+      "group": "Traps"
+    },
+    "trap_pack_size": {
+      "type": "Range",
+      "display_name": "Elite Pack trap: enemies",
+      "description": [
+        "How many elite enemies an Elite Pack trap calls up. Read by the mod."
+      ],
+      "range_start": 1,
+      "range_end": 30,
+      "default": 6,
+      "group": "Traps"
+    },
+    "trap_swarm_size": {
+      "type": "Range",
+      "display_name": "Swarm trap: enemies on a stage without a swarm",
+      "description": [
+        "How many enemies a Swarm trap calls up on a stage that has no swarm of its own. Read by the mod."
+      ],
+      "range_start": 5,
+      "range_end": 60,
+      "default": 20,
+      "group": "Traps"
+    },
+    "trap_delay": {
+      "type": "Range",
+      "display_name": "Traps: seconds into a run before the first",
+      "description": [
+        "How long a run must have been going before a trap may arrive. Read by the mod."
+      ],
+      "range_start": 0,
+      "range_end": 120,
+      "default": 10,
+      "group": "Traps"
+    },
+    "trap_gap": {
+      "type": "Range",
+      "display_name": "Traps: seconds between two",
+      "description": [
+        "The shortest pause between two traps. Read by the mod."
+      ],
+      "range_start": 1,
+      "range_end": 300,
+      "default": 15,
+      "group": "Traps"
     }
   }
 }

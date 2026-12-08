@@ -361,10 +361,13 @@ namespace MegabonkAP.Core
 
         // ------------------------------------------------------------------ traps
 
-        /// <summary>Seconds a Slow, Freeze and Poison trap lasts.</summary>
+        /// <summary>Seconds a Slow, Freeze and Poison trap lasts, unless the seed says otherwise (trap_slow_seconds, ...).</summary>
         public const float SlowSeconds = 10f, FreezeSeconds = 3f, PoisonSeconds = 8f;
 
-        /// <summary>Enemies in an Elite Pack trap, and in a Swarm trap on a stage that has no swarm of its own.</summary>
+        /// <summary>
+        /// Enemies in an Elite Pack trap, and in a Swarm trap on a stage that has no swarm of its
+        /// own, unless the seed says otherwise (trap_pack_size, trap_swarm_size).
+        /// </summary>
         public const int PackSize = 6, CrowdSize = 20;
 
         private DateTime? _trapWaiting;     // since when a due trap has been held back
@@ -411,11 +414,11 @@ namespace MegabonkAP.Core
         /// <summary>Do what a trap does. Null when the game did it, otherwise why it could not be made to.</summary>
         private string? Spring(string effect) => effect switch
         {
-            "slow" => Afflict("SlowPlayer", SlowSeconds),
-            "freeze" => Afflict("FreezePlayer", FreezeSeconds),
-            "poison" => Afflict("PoisonPlayer", PoisonSeconds),
+            "slow" => Afflict("SlowPlayer", _tracker.TrapSetting("slow_seconds", (int)SlowSeconds)),
+            "freeze" => Afflict("FreezePlayer", _tracker.TrapSetting("freeze_seconds", (int)FreezeSeconds)),
+            "poison" => Afflict("PoisonPlayer", _tracker.TrapSetting("poison_seconds", (int)PoisonSeconds)),
             "swarm" => Swarm(),
-            "pack" => Crowd(PackSize, elite: true),
+            "pack" => Crowd(_tracker.TrapSetting("pack_size", PackSize), elite: true),
             "miniboss" => Miniboss(),
             _ => $"this version of the mod does not know the effect '{effect}'",
         };
@@ -444,8 +447,9 @@ namespace MegabonkAP.Core
                 : held ? "the game is holding its events back"
                 : Dyn.Invoke(controller, "EventSwarm", out _, swarm);
             if (problem == null) return null;
-            string? crowd = Crowd(CrowdSize, elite: false);
-            if (crowd == null) _log.Info($"Trap: {problem}, so a crowd of {CrowdSize} was called up instead.");
+            int size = _tracker.TrapSetting("swarm_size", CrowdSize);
+            string? crowd = Crowd(size, elite: false);
+            if (crowd == null) _log.Info($"Trap: {problem}, so a crowd of {size} was called up instead.");
             return crowd == null ? null : $"{problem}; and no crowd either: {crowd}";
         }
 

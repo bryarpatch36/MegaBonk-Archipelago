@@ -26,7 +26,14 @@ DATA = ROOT / WORLD / "data"
 locations = json.loads((DATA / "locations.json").read_text(encoding="utf-8"))
 categories = json.loads((DATA / "categories.json").read_text(encoding="utf-8"))
 options = json.loads((DATA / "options.json").read_text(encoding="utf-8"))["user"]
-TOGGLES = sorted(options)
+TOGGLES = sorted(name for name in options if options[name]["type"] == "Toggle")
+TRAP_COUNTS = sorted(name for name in options if name.startswith("trap_count_"))
+items = json.loads((DATA / "items.json").read_text(encoding="utf-8"))
+TRAP_ITEMS = [item["name"] for item in items if item.get("trap")]
+
+
+def trap_option(item: str) -> str:
+    return "trap_count_" + item[len("Trap - "):].lower().replace(" ", "_")
 GOALS = [loc["name"] for loc in locations if loc.get("victory")]
 
 
@@ -45,6 +52,13 @@ def expected_checks(settings: dict) -> int:
     return count
 
 
+def expected_traps(settings: dict) -> dict:
+    """Trap item -> how many the seed should hold: the YAML's count, the usual one when it says nothing, none when traps are off."""
+    if not settings["traps"]:
+        return {item: 0 for item in TRAP_ITEMS}
+    return {item: settings.get(trap_option(item), options[trap_option(item)]["default"]) for item in TRAP_ITEMS}
+
+
 def cases():
     defaults = {name: options[name]["default"] for name in TOGGLES}
     yield "defaults", dict(defaults), "Tier 2 Bosses"
@@ -56,11 +70,17 @@ def cases():
         yield f"{name} flipped", flipped, "Tier 2 Bosses"
     for goal in GOALS:
         yield f"goal {goal}", dict(defaults), goal
+    # how many of each trap: none at all, a mix, and counts that must not bring traps back when they are off
+    yield "no trap of any kind", dict(defaults, **{name: 0 for name in TRAP_COUNTS}), "Tier 2 Bosses"
+    yield "trap counts set", dict(defaults, trap_count_miniboss=4, trap_count_swarm=0, trap_count_freeze=3), "Tier 2 Bosses"
+    yield "traps off, counts set", dict(defaults, traps=False, trap_count_slow=5), "Tier 2 Bosses"
+    yield "trap timings set", dict(defaults, trap_slow_seconds=25, trap_pack_size=12, trap_delay=0, trap_gap=120), "Tier 2 Bosses"
 
 
 def player_yaml(settings: dict, goal: str) -> str:
     lines = ["name: Bonker", f"game: {GAME}", f"{GAME}:", f"  goal: {goal.lower()}"]
-    lines += [f"  {name}: {'true' if value else 'false'}" for name, value in settings.items()]
+    lines += [f"  {name}: {('true' if value else 'false') if isinstance(value, bool) else value}"
+              for name, value in settings.items()]
     return "\n".join(lines) + "\n"
 
 
@@ -105,6 +125,16 @@ def check(spoiler: str, settings: dict, goal: str) -> None:
     assert len(start) == 4, start
 
     assert "Playthrough:" in spoiler, "no playthrough: the goal was not shown reachable"
+
+    # the traps in the seed are the ones the YAML asked for; a seed with fewer checks than items may hold fewer
+    placed = re.split(r"^Locations:\s*$", spoiler, flags=re.M)[-1].split("Playthrough:")[0]
+    room = want >= sum(item["count"] for item in items if not item.get("trap")) - 4 + sum(expected_traps(settings).values())
+    for item, asked in expected_traps(settings).items():
+        got = len(re.findall(rf": {re.escape(item)}$", placed, re.M))
+        assert got == asked if room else got <= asked, f"{got} {item} in the seed, the YAML asked for {asked}"
+    for name, value in settings.items():                     # every setting reaches the spoiler as it was asked
+        if not isinstance(value, bool):
+            assert re.search(rf"^{re.escape(options[name]['display_name'])}:\s*{value}$", spoiler, re.M), f"{name} is not {value} in the seed"
     if not settings["include_graveyard"]:
         assert "Graveyard" not in spoiler.split("Locations:")[1], "Graveyard is off but still in the seed"
     if not settings["include_challenges"]:

@@ -12,5 +12,18 @@ Manual_Megabonk_AP:
   include_challenges: false        # a check for each Forest and Desert challenge (22 checks)
   include_graveyard: true          # the Graveyard map: its access item and its checks
   include_miniboss_hunt: true      # 15 checks for minibosses defeated in total (statue ones count); false for a shorter solo seed
-  traps: true                      # 12 traps in the item pool: minibosses, swarms, elites, poison, slowness, a freeze (need the mod)
+  traps: true                      # traps in the item pool: minibosses, swarms, elites, poison, slowness, a freeze (need the mod)
+  trap_count_miniboss: 2           # how many of each kind, 0 to 10; 0 leaves that kind out. These are the usual numbers (12 in all)
+  trap_count_swarm: 3
+  trap_count_elite_pack: 2
+  trap_count_poison: 2
+  trap_count_slow: 2
+  trap_count_freeze: 1
+  trap_slow_seconds: 10            # how long a Slow trap lasts (1 to 60)
+  trap_freeze_seconds: 3           # how long a Freeze trap lasts (1 to 15)
+  trap_poison_seconds: 8           # how long a Poison trap lasts (1 to 60)
+  trap_pack_size: 6                # enemies in an Elite Pack trap (1 to 30)
+  trap_swarm_size: 20              # enemies in a Swarm trap on a stage that has no swarm of its own (5 to 60)
+  trap_delay: 10                   # seconds into a run before the first trap may arrive (0 to 120)
+  trap_gap: 15                     # seconds between two traps (1 to 300)
   death_link: false                # when you die the others die, and the other way round (button in the Manual Client)

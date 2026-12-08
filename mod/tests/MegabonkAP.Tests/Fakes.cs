@@ -225,6 +225,37 @@ namespace MegabonkAP.Tests.FakeGame
         public TomeInventory tomeInventory = new();
         public PlayerXp playerXp = new();
         public PlayerHealth playerHealth = new();
+        public PlayerStatusEffects statusEffects = new();
+    }
+
+    /// <summary>The game's own afflictions, as the traps call them: each takes a time.</summary>
+    public sealed class PlayerStatusEffects
+    {
+        public readonly List<string> Calls = new();
+        public void SlowPlayer(float time) => Calls.Add($"slow {time}");
+        public void FreezePlayer(float time) => Calls.Add($"freeze {time}");
+        public void PoisonPlayer(float duration) => Calls.Add($"poison {duration}");
+    }
+
+    public sealed class StageSummoner { public GameList<EEnemy> currentEnemies = new(); }
+    public sealed class SummonerController { public StageSummoner stageSummoner = new(); }
+
+    public sealed class EnemyManager
+    {
+        public static EnemyManager? Instance;
+        public SummonerController summonerController = new();
+        public readonly List<(EEnemy kind, EEnemyFlag flag, bool forced)> Spawned = new();
+        public Enemy SpawnEnemy(EnemyData enemyData, int summonerId, bool forceSpawn, EEnemyFlag flag, bool useDirectionBias)
+        {
+            Spawned.Add((enemyData.enemyName, flag, forceSpawn));
+            return new Enemy { enemyData = enemyData, enemyFlag = flag };
+        }
+    }
+
+    public sealed class DataManager
+    {
+        public static DataManager? Instance;
+        public EnemyData GetEnemyData(EEnemy enemy) => new() { enemyName = enemy };
     }
 
     public sealed class MyPlayer

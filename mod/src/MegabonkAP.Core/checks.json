@@ -436,6 +436,50 @@
     "Trap - Slow": "slow",
     "Trap - Freeze": "freeze"
   },
+  "trap_settings": {
+    "slow_seconds": {
+      "option": "trap_slow_seconds",
+      "default": 10,
+      "min": 1,
+      "max": 60
+    },
+    "freeze_seconds": {
+      "option": "trap_freeze_seconds",
+      "default": 3,
+      "min": 1,
+      "max": 15
+    },
+    "poison_seconds": {
+      "option": "trap_poison_seconds",
+      "default": 8,
+      "min": 1,
+      "max": 60
+    },
+    "pack_size": {
+      "option": "trap_pack_size",
+      "default": 6,
+      "min": 1,
+      "max": 30
+    },
+    "swarm_size": {
+      "option": "trap_swarm_size",
+      "default": 20,
+      "min": 5,
+      "max": 60
+    },
+    "delay": {
+      "option": "trap_delay",
+      "default": 10,
+      "min": 0,
+      "max": 120
+    },
+    "gap": {
+      "option": "trap_gap",
+      "default": 15,
+      "min": 1,
+      "max": 300
+    }
+  },
   "ignored": {
     "weapon": [
       "Test",

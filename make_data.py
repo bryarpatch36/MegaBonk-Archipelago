@@ -73,8 +73,9 @@ CHALLENGES = {
 # included: a check at each of these counts.
 MINIBOSS_HUNT = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50]
 
-# Trap items: name -> (how many are in the pool, what the mod is told to do when one arrives).
-# Each is carried out once, in a run, when its item arrives. Without the mod they do nothing.
+# Trap items: name -> (how many are in the pool unless the YAML says otherwise, what the mod is told
+# to do when one arrives). Each is carried out once, in a run, when its item arrives. Without the
+# mod they do nothing.
 TRAPS = {
     "Miniboss": (2, "miniboss"),      # a miniboss of the stage appears next to you
     "Swarm": (3, "swarm"),            # the stage's swarm event starts now
@@ -82,6 +83,28 @@ TRAPS = {
     "Poison": (2, "poison"),          # you are poisoned for a few seconds
     "Slow": (2, "slow"),              # you are slowed for a few seconds
     "Freeze": (1, "freeze"),          # you are frozen in place for a moment
+}
+
+TRAP_COUNT_MAX = 10    # the most of one kind of trap a YAML can ask for
+
+
+def trap_count_option(name: str) -> str:
+    """The YAML option that says how many of this trap are in the pool: "Elite Pack" -> trap_count_elite_pack."""
+    return "trap_count_" + name.lower().replace(" ", "_")
+
+
+# What else the YAML can change about the traps. The world does nothing with these: they reach the
+# mod through the slot's data. key (as the mod asks for it) -> (default, lowest, highest, name, description)
+TRAP_SETTINGS = {
+    "slow_seconds": (10, 1, 60, "Slow trap: seconds", "How long a Slow trap slows you."),
+    "freeze_seconds": (3, 1, 15, "Freeze trap: seconds", "How long a Freeze trap holds you in place."),
+    "poison_seconds": (8, 1, 60, "Poison trap: seconds", "How long a Poison trap poisons you."),
+    "pack_size": (6, 1, 30, "Elite Pack trap: enemies", "How many elite enemies an Elite Pack trap calls up."),
+    "swarm_size": (20, 5, 60, "Swarm trap: enemies on a stage without a swarm",
+                   "How many enemies a Swarm trap calls up on a stage that has no swarm of its own."),
+    "delay": (10, 0, 120, "Traps: seconds into a run before the first",
+              "How long a run must have been going before a trap may arrive."),
+    "gap": (15, 1, 300, "Traps: seconds between two", "The shortest pause between two traps."),
 }
 
 CHARACTER_LEVEL = 30   # "<character> - Reach Level 30"
@@ -219,13 +242,35 @@ options = {
         "traps": {
             "type": "Toggle",
             "display_name": "Trap items",
-            "description": [f"Adds {sum(count for count, _ in TRAPS.values())} traps to the item pool: a miniboss, a swarm, "
-                            "a pack of elites, poison, slowness or a freeze arrives in your run when the item does. "
+            "description": [f"Adds traps to the item pool ({sum(count for count, _ in TRAPS.values())} unless the "
+                            "trap_count options say otherwise): a miniboss, a swarm, a pack of elites, poison, "
+                            "slowness or a freeze arrives in your run when the item does. "
                             "They need the mod; without it they do nothing."],
             "default": True,
+            "group": "Traps",
         },
     }
 }
+for name, (count, _) in TRAPS.items():
+    options["user"][trap_count_option(name)] = {
+        "type": "Range",
+        "display_name": f"{name} traps in the pool",
+        "description": [f"How many 'Trap - {name}' items are in the item pool when traps are on. 0 leaves that kind out."],
+        "range_start": 0,
+        "range_end": TRAP_COUNT_MAX,
+        "default": count,
+        "group": "Traps",
+    }
+for key, (default, lowest, highest, display, description) in TRAP_SETTINGS.items():
+    options["user"]["trap_" + key] = {
+        "type": "Range",
+        "display_name": display,
+        "description": [description + " Read by the mod."],
+        "range_start": lowest,
+        "range_end": highest,
+        "default": default,
+        "group": "Traps",
+    }
 
 game = {
     "game": "Megabonk",
@@ -324,6 +369,9 @@ mod_checks = {
     "bosses": {boss: boss_check(where, boss) for boss, where in NAMED_BOSSES.items()},
     "miniboss_hunt": {str(n): f"Miniboss Hunt - Defeat {n} Miniboss{'es' if n > 1 else ''}" for n in MINIBOSS_HUNT},
     "traps": {f"Trap - {name}": effect for name, (_, effect) in TRAPS.items()},   # item -> what the mod does
+    # what the mod asks the slot's data for, and what it goes by when the seed is older than these options
+    "trap_settings": {key: {"option": "trap_" + key, "default": default, "min": lowest, "max": highest}
+                      for key, (default, lowest, highest, _, _) in TRAP_SETTINGS.items()},
     "ignored": IGNORED,
     "goals": [f"Tier {n} Bosses" for n in (1, 2, 3)],   # in the order of the world's goal option
     "aliases": ALIASES,

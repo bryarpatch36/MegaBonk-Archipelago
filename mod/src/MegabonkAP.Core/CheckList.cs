@@ -39,6 +39,15 @@ namespace MegabonkAP.Core
         public IReadOnlyDictionary<string, string> Traps => _traps;
         private readonly Dictionary<string, string> _traps = new();
 
+        /// <summary>
+        /// Something about the traps that the YAML can change ("slow_seconds"): the slot option it
+        /// is read from, what it is when the seed does not say, and the bounds it is kept within.
+        /// </summary>
+        public sealed record TrapSetting(string Option, int Default, int Min, int Max);
+
+        public IReadOnlyDictionary<string, TrapSetting> TrapSettings => _trapSettings;
+        private readonly Dictionary<string, TrapSetting> _trapSettings = new();
+
         /// <summary>Bosses the mod recognises by what happens ("Big Bob"), each with its check.</summary>
         public IReadOnlyDictionary<string, string> BossChecks => _bossChecks;
 
@@ -97,6 +106,10 @@ namespace MegabonkAP.Core
                 foreach (JsonProperty p in hunt.EnumerateObject()) list._hunt[int.Parse(p.Name)] = p.Value.GetString()!;
             if (root.TryGetProperty("traps", out JsonElement traps))
                 foreach (JsonProperty p in traps.EnumerateObject()) list._traps[p.Name] = p.Value.GetString()!;
+            if (root.TryGetProperty("trap_settings", out JsonElement settings))
+                foreach (JsonProperty p in settings.EnumerateObject())
+                    list._trapSettings[p.Name] = new TrapSetting(Text(p.Value, "option"), p.Value.GetProperty("default").GetInt32(),
+                        p.Value.GetProperty("min").GetInt32(), p.Value.GetProperty("max").GetInt32());
             foreach (JsonProperty kind in root.GetProperty("ignored").EnumerateObject())
                 list._ignored[kind.Name] = kind.Value.EnumerateArray().Select(e => Squeeze(e.GetString()!)).ToHashSet();
 

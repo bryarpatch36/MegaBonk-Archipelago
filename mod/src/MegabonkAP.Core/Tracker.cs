@@ -63,10 +63,10 @@ namespace MegabonkAP.Core
         /// <summary>A trap that is due: its place among the received items (from 1), its item and what it does.</summary>
         public sealed record Trap(int Position, string Item, string Effect);
 
-        /// <summary>How long a run must have been going before a trap arrives.</summary>
+        /// <summary>How long a run must have been going before a trap arrives, unless the seed says otherwise (trap_delay).</summary>
         public static readonly TimeSpan TrapDelay = TimeSpan.FromSeconds(10);
 
-        /// <summary>The pause between two traps.</summary>
+        /// <summary>The pause between two traps, unless the seed says otherwise (trap_gap).</summary>
         public static readonly TimeSpan TrapGap = TimeSpan.FromSeconds(15);
 
         /// <summary>A line for the player: an item arrived, a check went out, something was refused.</summary>
@@ -121,7 +121,7 @@ namespace MegabonkAP.Core
                 _stageBosses = 0;
                 _runCounted = false;
                 _refusalSaid = false;
-                DateTime first = _now() + TrapDelay;
+                DateTime first = _now() + TimeSpan.FromSeconds(TrapSetting("delay", (int)TrapDelay.TotalSeconds));
                 if (first > _nextTrap) _nextTrap = first;
                 _log.Info($"Run started: {_map ?? "unknown map"}" + (_tier > 0 ? $" Tier {_tier}" : "")
                     + (_character != null ? $" as {_character}" : "") + (_challenge != null ? $", challenge {_challenge}" : ""));
@@ -375,7 +375,7 @@ namespace MegabonkAP.Core
             {
                 if (trap.Position <= _itemsActedOn) return;
                 _itemsActedOn = trap.Position;
-                _nextTrap = _now() + TrapGap;
+                _nextTrap = _now() + TimeSpan.FromSeconds(TrapSetting("gap", (int)TrapGap.TotalSeconds));
                 if (problem == null)
                 {
                     _log.Info($"Trap sprung: {trap.Item}.");
@@ -389,6 +389,42 @@ namespace MegabonkAP.Core
                 SaveState();
                 if (_link.Connected) _link.SetItemsActedOn(_itemsActedOn);
             }
+        }
+
+        /// <summary>
+        /// Something about the traps that the seed's YAML may have set ("slow_seconds", "pack_size",
+        /// "delay"): the slot's value kept within its bounds, or the usual value when the seed is
+        /// older than the option, the server has not been reached yet, or the value makes no sense.
+        /// fallback: for a key the list does not know.
+        /// </summary>
+        public int TrapSetting(string key, int fallback = 0)
+        {
+            lock (_gate)
+            {
+                if (!_list.TrapSettings.TryGetValue(key, out CheckList.TrapSetting? setting)) return fallback;
+                int? asked = _link.Connected ? AsInt(_link.SlotValue(setting.Option)) : null;
+                if (asked != null) _trapSettings[key] = Math.Clamp(asked.Value, setting.Min, setting.Max);
+                return _trapSettings.TryGetValue(key, out int known) ? known : setting.Default;
+            }
+        }
+
+        // as last read from the slot, so a lost connection in the middle of a run changes nothing
+        private readonly Dictionary<string, int> _trapSettings = new();
+        private string? _trapSettingsSaid;
+
+        /// <summary>Write the trap settings that differ from the usual ones to the log, once per change.</summary>
+        private void SayTrapSettings()
+        {
+            var changed = new List<string>();
+            foreach (KeyValuePair<string, CheckList.TrapSetting> setting in _list.TrapSettings)
+            {
+                int value = TrapSetting(setting.Key);
+                if (value != setting.Value.Default) changed.Add($"{setting.Value.Option} {value}");
+            }
+            string said = string.Join(", ", changed);
+            if (said == (_trapSettingsSaid ?? "")) return;
+            _trapSettingsSaid = said;
+            _log.Info(said.Length > 0 ? $"Trap settings of this seed: {said}." : "Trap settings of this seed: the usual ones.");
         }
 
         private static string TrapName(string item) =>
@@ -590,6 +626,7 @@ namespace MegabonkAP.Core
                 if (kept > _itemsActedOn) { _itemsActedOn = kept; SaveState(); }
                 _trapsReady = true;
             }
+            SayTrapSettings();
             _done = new HashSet<string>(_link.CheckedNames);
             _total = _link.TotalChecks;
             if (_list.MinibossHunt.Count > 0)
@@ -726,6 +763,7 @@ namespace MegabonkAP.Core
                 _minibosses = _minibossesThisStart;
                 _itemsActedOn = 0;
                 _received = Array.Empty<string>();
+                _trapSettings.Clear();                      // the other seed's settings are not this one's
             }
             _trapsReady = false;                            // until this seed's own record has been read
             _session = session;

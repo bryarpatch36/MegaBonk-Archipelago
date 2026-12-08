@@ -22,7 +22,7 @@ namespace MegabonkAP.Plugin
     {
         public const string Id = "megabonk.archipelago";
         public const string Name = "MegabonkAP";
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
 
         private ArchipelagoLink? _link;
         private Tracker? _tracker;

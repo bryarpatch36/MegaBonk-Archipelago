@@ -3,7 +3,7 @@
 Megabonk as a game in an [Archipelago](https://archipelago.gg) multiworld. It has two parts:
 
 - **A Manual world.** Nothing is installed into the game. You play Megabonk normally, the items you are sent decide which characters, weapons, tomes and maps you may use, and you tick off what you have done in Archipelago's Manual Client.
-- **MegabonkAP, an optional mod.** A BepInEx plugin that sends the checks for you as you play, locks what you do not hold yet, springs the traps you are sent and shows a tracker on screen. It has been played on the real game; a few parts are still untested: see [mod/README.md](mod/README.md).
+- **MegabonkAP, an optional mod.** A BepInEx plugin that sends the checks for you as you play, locks what you do not hold yet, springs the traps you are sent and shows a tracker on screen, with your hints on it. It has been played on the real game; a few parts are still untested: see [mod/README.md](mod/README.md).
 
 This is an unofficial fan project. It is not affiliated with or endorsed by vedinad or the Archipelago project.
 
@@ -15,6 +15,7 @@ This is an unofficial fan project. It is not affiliated with or endorsed by vedi
 | Hosting a seed, connecting as the slot, sending checks, receiving items, reaching the goal | Works against a local Archipelago 0.6.8 server (automated test, no game involved) |
 | Playing it on the real game with the mod: checks sent by themselves, locks, the tracker, DeathLink, the miniboss hunt | Works on the real game. Not yet confirmed there: the Graveyard checks, Spooky Steve, the challenge checks ([mod/README.md](mod/README.md)) |
 | Traps (world 0.4.0, mod 0.6.0) | Generating them and delivering each exactly once works against a local Archipelago 0.6.8 server. What each does inside the game is not yet confirmed there ([mod/README.md](mod/README.md#traps)) |
+| Hints in the tracker, and typing the server and slot in the game (mod 0.7.0) | Hints work against a local Archipelago 0.6.8 server, and so does changing the connection's settings. The window itself is tested against stand-ins. Neither has been tried on the real game ([mod/README.md](mod/README.md)) |
 | Using what your save has not unlocked, with the mod (mod 0.7.0) | Tested against stand-ins for the game's classes. Not yet tried on the real game ([mod/README.md](mod/README.md#what-your-save-has-not-unlocked)) |
 | Playing it on the real game without the mod, ticking every check in the Manual Client | Works |
 

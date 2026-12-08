@@ -6,7 +6,7 @@ This is an unofficial fan project. It is not affiliated with or endorsed by vedi
 
 ## Status
 
-Version 0.6.0. It has been played on the real game up to version 0.4.1. The game version it was written against is 1.0.69, with BepInEx 6.0.0-be.788 installed through r2modman. 0.5.0 changes names only: the game ID, the plugin ID and the settings file. 0.6.0 adds the traps and moving the tracker; neither has been played on the real game yet.
+Version 0.7.0. It has been played on the real game up to version 0.4.1. The game version it was written against is 1.0.69, with BepInEx 6.0.0-be.788 installed through r2modman. 0.5.0 changes names only: the game ID, the plugin ID and the settings file. 0.6.0 adds the traps and moving the tracker. 0.7.0 adds the hints in the tracker, the window for typing the server and slot in the game, and using what the save has not unlocked. Nothing of 0.6.0 or 0.7.0 has been played on the real game yet; the table says how far each was tested without it.
 
 | Part | State |
 |---|---|
@@ -175,7 +175,7 @@ Lines from the mod in `BepInEx/LogOutput.log` start with `[Info :MegabonkAP]` or
 
 | Line | Meaning |
 |---|---|
-| `MegabonkAP 0.6.0 loaded: 30 of 30 hooks attached` | Every game method was found (22 of 22 with `Unlock` off). Fewer: a `Hook missing:` line above it names each one and what the type has instead |
+| `MegabonkAP 0.7.0 loaded: 30 of 30 hooks attached` | Every game method was found (22 of 22 with `Unlock` off). Fewer: a `Hook missing:` line above it names each one and what the type has instead |
 | `Connected to ... as ...: N of M checks done.` | The Archipelago side works |
 | `Run started: Forest Tier 1` | The run's map and tier were read |
 | `Playing as Fox.` | The character was read, a moment after the run started |
@@ -245,6 +245,7 @@ This copies four files to `BepInEx/plugins/MegabonkAP/`.
 ## Credits and license
 
 - [Archipelago.MultiClient.Net](https://github.com/ArchipelagoMW/Archipelago.MultiClient.Net) for the connection, [BepInEx](https://github.com/BepInEx/BepInEx) and HarmonyX for loading and hooking.
-- The first version's guesses at the game's names came from reading the source of [megabonk-together](https://github.com/Fcornaire/megabonk-together) (GPL-2.0), [Bonkipelago](https://github.com/ashulgach/Bonkipelago) and [megabonk_research](https://github.com/lukeod/megabonk_research) (MIT); no code was taken from them. Since 0.2.0 the names come from the mod's own probe of the game. The names the traps use (0.6.0) were read from the reference copy of the game's interface that megabonk-together builds against, and from how megabonk-together calls two of them; again no code was taken.
+- The first version's guesses at the game's names came from reading the source of [megabonk-together](https://github.com/Fcornaire/megabonk-together) (GPL-2.0), [Bonkipelago](https://github.com/ashulgach/Bonkipelago) and [megabonk_research](https://github.com/lukeod/megabonk_research) (MIT); no code was taken from them. Since 0.2.0 the names come from the mod's own probe of the game. The names the traps use (0.6.0) were read from the reference copy of the game's interface that megabonk-together builds against, and from how megabonk-together calls two of them; again no code was taken. The names 0.7.0 uses for the connection window and for what the save has not unlocked come from the same reference copy.
+- Which of the game's unlock methods to answer (0.7.0) follows [Bonkipelago](https://github.com/Tuchan/Bonkipelago) by Tuchan (MIT), a separate Archipelago mod for Megabonk that overrides the same checks and keeps a save of its own. Its source was read for the game's names; no code was taken, and this mod leaves the save and the three methods that write to it alone. It is a different repository from the Bonkipelago named above.
 - The traps follow those of the author's [Left 4 Dead 2 world](https://github.com/bryarpatch36/Left4Dead2-Archipelago): a handful of kinds, 12 in the pool, each carried out exactly once.
 - MIT License: see [LICENSE](../LICENSE) and [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).

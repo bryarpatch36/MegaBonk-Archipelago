@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Archipelago.MultiClient.Net;
+using Archipelago.MultiClient.Net.Enums;
 using MegabonkAP.Core;
 
 // Plays a Megabonk slot on a real Archipelago server through the mod's own connection and check
@@ -83,6 +85,27 @@ internal static class Program
         Expect(before0.Contains($"0/{link.TotalChecks} checks") && link.TotalChecks > 50 && before0.Contains("Forest Tier 1"),
             $"the overlay shows 0 of {link.TotalChecks} checks and Forest Tier 1");
 
+        // 0b. hints: the server keeps them and the mod follows them. A bare second connection has
+        //     the server make two for checks of this slot, which costs no hint points.
+        string desert1 = list.Maps["Desert"].TierChecks[0];
+        Expect(Wait(() => link.Hints != null) && link.Hints!.Count == 0, "the server said this fresh slot has no hints");
+        tracker.Flush();
+        (string host, int port) = ArchipelagoLink.SplitAddress(args[0]);
+        ArchipelagoSession bare = ArchipelagoSessionFactory.CreateSession(host, port);
+        Expect(bare.TryConnectAndLogin(list.Game, args[1], ItemsHandlingFlags.NoItems) is LoginSuccessful, "a bare connection logged in to make hints");
+        bare.Hints.CreateHints(HintStatus.Unspecified,
+            bare.Locations.GetLocationIdFromName(list.Game, who.RunCheck), bare.Locations.GetLocationIdFromName(list.Game, desert1));
+        Expect(Wait(() => link.Hints!.Count == 2), "the mod's connection heard of both hints without asking again");
+        ServerHint? runHint = link.Hints!.FirstOrDefault(h => h.Location == who.RunCheck);
+        Expect(runHint != null && runHint.LocationIsMine && runHint.ItemIsMine && !runHint.Found
+            && runHint.Finder == args[1] && runHint.Receiver == args[1] && list.AllItems().Contains(runHint.Item),
+            $"a hint names its item, check and players ({(runHint == null ? "none" : Tracker.HintText(runHint))})");
+        Expect(Wait(() => tracker.Look().Hints.Count == 2, 3) && log.Lines.Count(l => l.StartsWith("Hint: your ")) == 2,
+            "the tracker keeps both and said each once");
+        string hinted = System.Text.RegularExpressions.Regex.Replace(Overlay.Render(tracker.Look(), list, Overlay.Full, DateTime.UtcNow), "<[^>]+>", "");
+        Expect(hinted.Contains($"{runHint?.Item} at your {who.RunCheck}"), "the full overlay lists them");
+        bare.Socket.DisconnectAsync().Wait(2000);
+
         // 1. strict rules, a run the starting items permit
         tracker.RunStarted(character, "Forest", 1);
         tracker.PlayerLevel(30);
@@ -90,6 +113,10 @@ internal static class Program
         string tier1 = list.Maps["Forest"].TierChecks[0];
         Expect(Wait(() => link.IsChecked(tier1) && link.IsChecked(who.RunCheck) && link.IsChecked(who.LevelCheck)),
             $"the server took: {tier1}; {who.RunCheck}; {who.LevelCheck}");
+
+        Expect(Wait(() => link.Hints!.Any(h => h.Location == who.RunCheck && h.Found))
+            && Wait(() => tracker.Look().Hints.Select(h => h.Location).SequenceEqual(new[] { desert1 }), 3),
+            "the server marked the hint for the finished run as found, and the tracker dropped it");
 
         tracker.Flush();
         string after1 = Overlay.Render(tracker.Look(), list, Overlay.Full, DateTime.UtcNow);
@@ -128,6 +155,11 @@ internal static class Program
         using var again = new ArchipelagoLink(list.Game, log) { Server = args[0], Slot = args[1] };
         Expect(again.EnsureConnected() && again.IsChecked(tier1) && again.Session == link.Session,
             "a new connection sees the same seed and the checks already done");
+        // the goal made the server release every check of the slot, so both hints are found by now
+        Expect(Wait(() => again.Hints != null) && again.Hints!.Count == 2 && again.Hints.All(h => h.Found)
+            && again.Hints.Any(h => h.Location == desert1),
+            "and is told on connecting of the hints made earlier, both found by now ("
+            + (again.Hints == null ? "no answer" : string.Join("; ", again.Hints.Select(h => $"{h.Location}{(h.Found ? ", found" : "")}"))) + ")");
 
         // 6. DeathLink (the seed has death_link on): a death on one connection reaches the other, both ways
         var tracker2 = new Tracker(list, again, log);

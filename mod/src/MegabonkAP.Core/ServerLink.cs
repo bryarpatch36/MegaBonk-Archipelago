@@ -10,6 +10,13 @@ namespace MegabonkAP.Core
         void Warn(string message);
     }
 
+    /// <summary>
+    /// A hint the server holds for this slot: an item, who it is for, the check it sits on and
+    /// whose check that is. Mine: the slot connected as.
+    /// </summary>
+    public sealed record ServerHint(string Item, string Receiver, string Location, string Finder,
+        bool Found, bool ItemIsMine, bool LocationIsMine);
+
     /// <summary>The Archipelago server as the tracker sees it. ArchipelagoLink is the real one.</summary>
     public interface IServerLink
     {
@@ -51,7 +58,13 @@ namespace MegabonkAP.Core
         /// <summary>Have the server remember how many received items have been acted on. The number only ever goes up.</summary>
         void SetItemsActedOn(int count);
 
-        /// <summary>Raised after connecting and whenever an item arrives. May come from another thread.</summary>
+        /// <summary>
+        /// Every hint the server holds for this slot, found ones included, as it last said. Null
+        /// until it has said so on this connection.
+        /// </summary>
+        IReadOnlyList<ServerHint>? Hints { get; }
+
+        /// <summary>Raised after connecting and whenever an item or a hint arrives. May come from another thread.</summary>
         event Action? Changed;
 
         /// <summary>Another player died (DeathLink): who, and why. May come from another thread.</summary>

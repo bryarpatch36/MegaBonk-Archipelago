@@ -60,6 +60,10 @@ namespace MegabonkAP.Core
         private bool _trapsReady;                                // the server has said how far an earlier start got
         private DateTime _nextTrap = DateTime.MinValue;
 
+        // hints: what the server has told this slot about where things are
+        private List<ServerHint> _hints = new();                 // the ones still open
+        private bool _hintsKnown;                                // the server has said which there are, for this seed
+
         /// <summary>A trap that is due: its place among the received items (from 1), its item and what it does.</summary>
         public sealed record Trap(int Position, string Item, string Effect);
 
@@ -573,6 +577,7 @@ namespace MegabonkAP.Core
                     DeathLink = _deathLink,
                     Minibosses = _huntOn == true ? _minibosses : (int?)null,
                     TrapsWaiting = _trapsReady ? TrapsWaiting() : 0,
+                    Hints = _hints.ToList(),
                     Notes = _notes.ToList(),
                 };
             }
@@ -587,6 +592,7 @@ namespace MegabonkAP.Core
             public string? Character, Map, RunProblem, DeathLink;
             public IReadOnlyCollection<string> DoneChecks = Array.Empty<string>();
             public IReadOnlyDictionary<string, int> Held = new Dictionary<string, int>();
+            public IReadOnlyList<ServerHint> Hints = Array.Empty<ServerHint>();     // open hints, this slot's own checks first
             public IReadOnlyList<Note> Notes = Array.Empty<Note>();
         }
 
@@ -636,7 +642,40 @@ namespace MegabonkAP.Core
                 foreach (KeyValuePair<int, string> step in _list.MinibossHunt)
                     if (_done.Contains(step.Value) && step.Key > _minibosses) _minibosses = step.Key;
             }
+            ReadHints();
         }
+
+        /// <summary>
+        /// Take over the hints the server holds for this slot, and say the ones that are new. The
+        /// hints already there when the seed is first heard from are taken over quietly.
+        /// </summary>
+        private void ReadHints()
+        {
+            IReadOnlyList<ServerHint>? said = _link.Hints;
+            if (said == null) return;                           // the server has not answered yet
+            List<ServerHint> open = said
+                .Where(h => !h.Found && !(h.LocationIsMine && (_done.Contains(h.Location) || _sent.Contains(h.Location))))
+                .OrderBy(h => h.LocationIsMine ? 0 : 1)         // what this player can go and do comes first
+                .ToList();
+            if (_hintsKnown)
+            {
+                foreach (ServerHint hint in open.Where(h => !_hints.Contains(h)))
+                {
+                    string text = "Hint: " + HintText(hint);
+                    _log.Info(text);
+                    Tell(text);
+                }
+            }
+            _hints = open;
+            _hintsKnown = true;
+        }
+
+        /// <summary>A hint in a sentence: whose item, and where it is.</summary>
+        public static string HintText(ServerHint hint) =>
+            hint.ItemIsMine && hint.LocationIsMine ? $"your {hint.Item} is on your own check '{hint.Location}'."
+            : hint.LocationIsMine ? $"{hint.Receiver}'s {hint.Item} is on your check '{hint.Location}'."
+            : hint.ItemIsMine ? $"your {hint.Item} is in {hint.Finder}'s world, at '{hint.Location}'."
+            : $"{hint.Receiver}'s {hint.Item} is in {hint.Finder}'s world, at '{hint.Location}'.";
 
         /// <summary>Checks earned and not yet taken by the server.</summary>
         public IReadOnlyCollection<string> Owed
@@ -764,6 +803,8 @@ namespace MegabonkAP.Core
                 _itemsActedOn = 0;
                 _received = Array.Empty<string>();
                 _trapSettings.Clear();                      // the other seed's settings are not this one's
+                _hints.Clear();
+                _hintsKnown = false;
             }
             _trapsReady = false;                            // until this seed's own record has been read
             _session = session;

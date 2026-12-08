@@ -19,6 +19,7 @@ Version 0.6.0. It has been played on the real game up to version 0.4.1. The game
 | The on-screen tracker | Works on the real game. Changing its view from a controller is not confirmed on the game |
 | Moving the tracker (0.6.0): the move key, and a place of its own in the menus | Not confirmed on the game. The key is read the same way as the view key, which works there |
 | Traps (0.6.0) | Receiving them and carrying each out exactly once, also after a restart and on another computer: works against a local Archipelago 0.6.8 server. What each does in the game is not confirmed on the game: see [Traps](#traps) |
+| Hints in the tracker (0.7.0) | Hearing of the slot's hints when connecting and as they are made, and dropping one when its check is done: works against a local Archipelago 0.6.8 server. How they read on screen is tested against stand-ins, not seen in the game |
 | DeathLink | Works on the real game (0.3.3 and later) |
 | The miniboss hunt | Works on the real game (0.4.1) |
 | Graveyard checks (the Crypt Keys, Big Bob) | Tested against stand-ins, not confirmed on the game |
@@ -65,7 +66,7 @@ Install it one way or the other, not both, or the mod loads twice. The runs reco
 | `Strict` | on | A check only counts when you hold what the world's rules ask for: the character, the map tier, the weapon (or it is your character's own) or the tome. Off: everything counts |
 | `Lock` | on | With `Strict` on: what you do not hold cannot be used. A locked character, map or tier cannot be started, and locked weapons and tomes cannot be picked at a level-up; when a level-up offers nothing else, skipping it is free. Nothing is locked until the server has said what you hold. Off: anything can be used, it just does not count |
 | `DeathLink` | on | Follows the `death_link` option of your YAML. Off: never |
-| `Mode` | `Compact` | The on-screen tracker: `Compact`, `Full` (lists everything you hold, green when its checks are done) or `Hidden`. The key steps through them and the choice is remembered |
+| `Mode` | `Compact` | The on-screen tracker: `Compact`, `Full` (lists everything you hold, green when its checks are done, and your open hints) or `Hidden`. The key steps through them and the choice is remembered |
 | `Key` | `F8` | The key that changes the view, as a Unity key name. `None`: no key |
 | `ControllerButtons` | `JoystickButton8+JoystickButton9` | Controller buttons that change the view when held together: by default clicking both sticks at once. Unity numbers an Xbox-style pad's buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 View, 7 Menu, 8 left stick, 9 right stick. `None`: no buttons |
 | `Position` | `MiddleLeft` | Where the tracker sits during a run: `TopLeft`, `TopCenter`, `TopRight`, `MiddleLeft`, `MiddleRight`, `BottomLeft`, `BottomCenter` or `BottomRight` |
@@ -76,6 +77,15 @@ Install it one way or the other, not both, or the mod loads twice. The runs reco
 | `Probe` | on | Writes `BepInEx/MegabonkAP-probe.txt` at every start: the names in the game's code. It calls and changes nothing. Worth attaching to a report after a game update |
 
 Checks earned while the server is unreachable are kept in `BepInEx/config/MegabonkAP.state.json` and sent on the next connection to the same seed and slot.
+
+## Hints
+
+The tracker shows the hints the Archipelago server holds for your slot: the ones made with `!hint` in any client or by the host, where one of your items is, or which of your checks holds something another player is waiting for. The mod only listens. It never asks what a check holds, so nothing is given away that the server has not already told you.
+
+- The Compact view counts them: `Hints: 3 open`. The Full view lists the first five, your own checks first because those are the ones you can go and do: `Alice's Hookshot at your Fox - Reach Level 30`, `Weapon - Sword at Alice's Chest 4`.
+- A hint that arrives while you play is also a line on the tracker and in the log. The hints already there when you connect are listed without that.
+- A hint leaves the list when its check is done.
+- To ask for a hint, use the Manual Client or any text client, as before: the mod has no way to type one.
 
 ## Traps
 
@@ -119,6 +129,7 @@ Lines from the mod in `BepInEx/LogOutput.log` start with `[Info :MegabonkAP]` or
 | `You died. Telling the others.` / `DeathLink: the game's KillPlayer was called.` | DeathLink going out, and coming in. `KillPlayer left the player alive, so their health was set to zero` means the game's own method did not kill and the fallback was used |
 | `Boss death: MinibossPig, flags 2.` | Every death the game flags as a boss of some kind, with its flags (2 boss, 4 stage boss, 16 called up by a summoner, 32 final boss), and `not a miniboss` when it is not counted for the hunt |
 | `Miniboss defeated (MinibossPig): 7 in this seed, next check at 8.` | A miniboss was counted for the hunt. The count is kept in `MegabonkAP.state.json` and, should that be lost, taken up again from the checks the server has |
+| `Hint: your Weapon - Sword is in Alice's world, at 'Chest 4'.` | A hint for your slot was made while the mod was connected |
 | `Trap sprung: Trap - Swarm.` | A trap was carried out: the game's method ran without an error. `Trap: the game placed a MinibossPig.` names the miniboss of a Miniboss trap |
 | `Trap: this stage has no swarm on its timeline, so a crowd of 20 was called up instead.` | A Swarm trap fell back to placing enemies itself |
 | `Trap - Slow did nothing: ...` | The game could not be made to do it; what follows names the missing method or member and lists what the object has. The trap is spent |

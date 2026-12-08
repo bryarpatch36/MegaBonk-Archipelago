@@ -97,8 +97,10 @@ namespace MegabonkAP.Core
                 text.Append($"<color={Bad}>Traps waiting: {s.TrapsWaiting}</color>"
                     + (s.InRun ? "" : $" <color={Dim}>(they arrive in your next run)</color>")).Append('\n');
 
+            AppendHints(text, s, mode);
+
             foreach (Tracker.Note note in s.Notes.Where(n => now - n.At < NoteLife).TakeLast(mode == Full ? 6 : 4))
-                text.Append(note.Bad ? $"<color={Bad}>> {note.Text}</color>\n" : $"<color={Good}>> {note.Text}</color>\n");
+                text.Append(note.Bad ? $"<color={Bad}>> {Plain(note.Text)}</color>\n" : $"<color={Good}>> {Plain(note.Text)}</color>\n");
 
             var hints = new List<string>();
             if (key != null) hints.Add($"{key}: {(mode == Full ? "hide" : "show everything")}");
@@ -143,6 +145,41 @@ namespace MegabonkAP.Core
             int? next = list.MinibossHunt.Keys.Cast<int?>().FirstOrDefault(n => n > s.Minibosses);
             text.Append($"<color={Dim}>Minibosses:</color> {s.Minibosses}"
                 + (next != null ? $" <color={Dim}>(next check at {next})</color>" : $" <color={Good}>(hunt done)</color>")).Append('\n');
+        }
+
+        /// <summary>How many hints the full view lists before it only counts the rest.</summary>
+        public const int HintLines = 5;
+
+        /// <summary>The open hints: one line with their number, or in the full view the first few, one to a line.</summary>
+        private static void AppendHints(StringBuilder text, Tracker.Snapshot s, int mode)
+        {
+            if (s.Hints.Count == 0) return;
+            if (mode != Full)
+            {
+                text.Append($"<color={Dim}>Hints:</color> {s.Hints.Count} open\n");
+                return;
+            }
+            text.Append($"<color={Dim}>Hints:</color>\n");
+            foreach (ServerHint hint in s.Hints.Take(HintLines))
+            {
+                string where = hint.LocationIsMine ? "at your" : $"at {Plain(hint.Finder)}'s";
+                text.Append(hint.ItemIsMine ? "  " : $"  <color={Dim}>{Plain(hint.Receiver)}'s</color> ")
+                    .Append($"{Plain(hint.Item)} <color={Dim}>{where}</color> {Plain(hint.Location)}\n");
+            }
+            if (s.Hints.Count > HintLines) text.Append($"  <color={Dim}>and {s.Hints.Count - HintLines} more</color>\n");
+        }
+
+        /// <summary>
+        /// Text that came from outside the mod (a hint names other players and other games' items),
+        /// kept from being read as formatting.
+        /// </summary>
+        public static string Plain(string text)
+        {
+            if (!text.Contains('<')) return text;
+            // taking the closing tag out can put another one together, so until there is none
+            while (text.Contains("</noparse>", StringComparison.OrdinalIgnoreCase))
+                text = text.Replace("</noparse>", "", StringComparison.OrdinalIgnoreCase);
+            return "<noparse>" + text + "</noparse>";
         }
 
         private static void AppendLists(StringBuilder text, Tracker.Snapshot s, CheckList list)

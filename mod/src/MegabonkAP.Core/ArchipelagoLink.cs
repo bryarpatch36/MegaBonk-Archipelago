@@ -26,6 +26,7 @@ namespace MegabonkAP.Core
         private string? _lastProblem;
         private DateTime _quietUntil = DateTime.MinValue;   // on connecting the server repeats every item
         private int? _actedOn;                              // received items acted on, as the server keeps it
+        private IReadOnlyList<ServerHint>? _hints;          // the slot's hints, as the server last said
 
         /// <summary>The server's own storage for this slot: it outlives this computer's settings folder.</summary>
         private const string ActedOnKey = "MegabonkAP.items_acted_on";
@@ -115,8 +116,65 @@ namespace MegabonkAP.Core
                 }
             }
             ReadActedOn();
+            FollowHints();
             Changed?.Invoke();
             return true;
+        }
+
+        public IReadOnlyList<ServerHint>? Hints
+        {
+            get { lock (_gate) return _hints; }
+        }
+
+        /// <summary>
+        /// Have the server say which hints this slot has, now and whenever they change. It keeps
+        /// them in its data storage; nothing is scouted, so no check gives away what it holds.
+        /// The answers come in on the connection's own thread.
+        /// </summary>
+        private void FollowHints()
+        {
+            ArchipelagoSession? session;
+            lock (_gate) session = _session;
+            if (session == null) return;
+            try
+            {
+                session.Hints.TrackHints(hints => OnHints(session, hints), retrieveCurrentlyUnlockedHints: true);
+            }
+            catch (Exception problem)
+            {
+                Problem($"Could not ask the server for this slot's hints: {problem.GetBaseException().Message}");
+            }
+        }
+
+        private void OnHints(ArchipelagoSession session, Hint[]? hints)
+        {
+            var list = new List<ServerHint>();
+            try
+            {
+                int me = session.ConnectionInfo.Slot;
+                foreach (Hint hint in hints ?? Array.Empty<Hint>())
+                {
+                    string? receiverGame = session.Players.GetPlayerInfo(hint.ReceivingPlayer)?.Game;
+                    string? finderGame = session.Players.GetPlayerInfo(hint.FindingPlayer)?.Game;
+                    list.Add(new ServerHint(
+                        session.Items.GetItemName(hint.ItemId, receiverGame) ?? $"Item {hint.ItemId}",
+                        session.Players.GetPlayerAlias(hint.ReceivingPlayer) ?? $"Player {hint.ReceivingPlayer}",
+                        session.Locations.GetLocationNameFromId(hint.LocationId, finderGame) ?? $"Location {hint.LocationId}",
+                        session.Players.GetPlayerAlias(hint.FindingPlayer) ?? $"Player {hint.FindingPlayer}",
+                        hint.Found, hint.ReceivingPlayer == me, hint.FindingPlayer == me));
+                }
+            }
+            catch (Exception problem)
+            {
+                Problem($"Could not read this slot's hints: {problem.GetBaseException().Message}");
+                return;
+            }
+            lock (_gate)
+            {
+                if (_session != session) return;        // an answer for a connection that is gone
+                _hints = list;
+            }
+            Changed?.Invoke();
         }
 
         public int? ItemsActedOn
@@ -293,6 +351,7 @@ namespace MegabonkAP.Core
             _session = null;
             _deathLink = null;
             _actedOn = null;
+            _hints = null;
             if (old == null) return;
             try { old.Socket.DisconnectAsync().Wait(2000); }
             catch (Exception) { /* it is going away anyway */ }

@@ -50,6 +50,19 @@ namespace MegabonkAP.Tests
         public int? ItemsActedOn => Connected ? Kept : null;
         public void SetItemsActedOn(int count) { if (Kept == null || count > Kept) Kept = count; }
 
+        /// <summary>The slot's hints as the server holds them; null while it has not said.</summary>
+        public List<ServerHint>? HintList = new();
+        public IReadOnlyList<ServerHint>? Hints => Connected ? HintList : null;
+
+        /// <summary>A hint arrives, or changes, and the tracker is told, as the server does.</summary>
+        public void Hint(ServerHint hint)
+        {
+            HintList ??= new();
+            HintList.RemoveAll(h => h.Location == hint.Location && h.Finder == hint.Finder);
+            HintList.Add(hint);
+            Changed?.Invoke();
+        }
+
         public event Action? Changed;
         public event Action<string, string>? DeathReceived;
 

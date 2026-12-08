@@ -6,7 +6,7 @@ Three first guesses were wrong and were corrected in 0.2.0: the character is not
 
 ## Methods hooked (`Hooks.cs`)
 
-Most run after the game's method and only watch. Those that change the game are marked: `PlayerHealth.Tick` when a DeathLink has arrived, the three that run *before* the game's method and can stop it, the two that edit a list the game returned, and `BackEscape.Update` while the connection window is open. Each of them lets the game go on untouched when it fails or cannot read what it needs.
+Most run after the game's method and only watch. Those that change the game are marked: `PlayerHealth.Tick` when a DeathLink has arrived, the three that run *before* the game's method and can stop it, the two that edit a list the game returned, `BackEscape.Update` while the connection window is open, and the five that answer the game's questions about a save. Each of them lets the game go on untouched when it fails or cannot read what it needs.
 
 | Method | Used for | Since |
 |---|---|---|
@@ -34,6 +34,14 @@ Most run after the game's method and only watch. Those that change the game are 
 | `UpgradePicker.SelectUpgrade(IUpgradable, List<StatModifier>, UpgradeButton, ERarity)`, before | **Stops** picking a locked weapon or tome, unless the picker is in banish mode or the other offers cannot be read. When every offer is locked, the pick is stopped and the mod calls `LevelupScreen.Skip()` at its next turn, then `CloseLevelupScreen()` if the offers are still there a second later | 0.3.1; the skip since 0.3.4 |
 | `LevelupScreen.GetShopToolPrice(int)` | **Returns 0** while every offer on screen is locked, so Skip (and Refresh, Banish: the game has one price method for all three) is free there; `RefreshUtilityButtons()` is called when that begins. That this method prices the Skip button is assumed from its name | 0.3.4 |
 | `BackEscape.Update()`, before | **Skipped** while the connection window is open, so `Esc` closes the window and does not also go back in the menu behind it. That this method is where the game acts on its "back" key is taken from its name and shape (a `MonoBehaviour` with only an `Update`); not confirmed on the game | 0.7.0 |
+| `MyAchievements.IsPurchased(UnlockableBase)` | **Answers yes** for a character, weapon, tome or map that may be used, when the game said no | 0.7.0 |
+| `MyAchievements.IsUnlocked(MyAchievement)` | **Answers yes** for the achievement that is the unlock requirement of such a thing, when the game said no. Of the three methods of this name only the one whose parameter is a `MyAchievement` is hooked. Not hooked unless the three below are | 0.7.0 |
+| `MyAchievements.IsAvailable(UnlockableBase)` | **Answers yes** for such a thing when the game said no and `MyAchievements.IsActivated(UnlockableBase)` says it is not switched off | 0.7.0 |
+| `CharacterData.IsBlackedOutInCharacterSelectionScreen()` | **Answers no** for a character that may be used, when the game said yes | 0.7.0 |
+| `MapStatsWindow.RefreshTiers()` | **Calls `CanSelect(true)`** on each of the window's `tierButtons` that is not choosable and whose tier (`runConfig.mapData.eMap`, `runConfig.mapTierIndex`) the tier items allow. A button without a `runConfig` is left alone | 0.7.0 |
+| `MyAchievements.TryUnlock(string)`, `MyAchievements.SyncToSteamAchievements()`, `SteamAchievementsManager.CheckAchievements()`, before and after | Watched, not changed: between the start and the end of one of them none of the five above changes an answer | 0.7.0 |
+
+The eight rows of 0.7.0 are only hooked with the `Unlock` setting on. Their names and signatures were read from the reference copy of the game's interface that megabonk-together builds against (see the traps, below), not from the mod's probe; from 0.7.0 the probe lists `MyAchievements`, `SteamAchievementsManager` and `MapStatsWindow` too. That reference has no method bodies, so what each method is used for by the game is taken from its name, and from [Bonkipelago](https://github.com/Tuchan/Bonkipelago), a released mod that overrides `IsPurchased`, `IsUnlocked(MyAchievement)`, `IsAvailable` and `IsBlackedOutInCharacterSelectionScreen` to the same end. Bonkipelago also overrides `TryUnlock`, `IsAchievementDone` and `UnlockableBase.CanBuy`; this mod does not, because they decide what the game writes to the save or lets the player buy. None of the eight has been seen working on the game from this mod.
 
 The traps (0.6.0) need no hook of their own: they are carried out from the per-frame turn below.
 
@@ -61,6 +69,11 @@ For the overlay, one of these gives the mod its turn every frame; whichever exis
 | `MyButtonCharacter` | `characterData.eCharacter`, else any member of type `ECharacter`; else `CharacterMenu.selectedCharacter` | The character being confirmed. `MyButtonCharacter` is not in the probe, so its member is a guess with two fallbacks |
 | `WeaponData`, `TomeData` | `eWeapon` / `eTome`, else any member of type `EWeapon` / `ETome` | Which weapon or tome an offer is. Neither type is in the probe; the guess follows `CharacterData.eCharacter` and `MapData.eMap` |
 | `UpgradePicker` | `buttons`, `banishMode`, `window.activeInHierarchy` | The offers on screen. `UpgradeButton` is not in the 1.0.69 probe: what it offers is found as any member of the game's own classes whose type is `WeaponData`, `TomeData`, `UnlockableBase` or has "upgrad" in its name, asked for its real type with `TryCast` |
+| `UnlockableBase` (what the unlock methods are handed) | `TryCast<CharacterData>()` and likewise `WeaponData`, `TomeData`, `MapData`; then `eCharacter`, `eWeapon`, `eTome`, `eMap` | Which thing of the world it is, if any. Worked out once per object (by `Pointer`) |
+| `DataManager.Instance` | `unsortedCharacterData`, `unsortedWeapons`, `unsortedTomes`, `maps`; on each entry `GetUnlockRequirement()`, else `achievementRequirement` / `AchievementRequirement`; on that `internalName` | Which achievement is the unlock requirement of which thing. Read once, when the game first asks about an achievement that is not done |
+| `MyAchievement` | `internalName` | Which achievement the game is asking about |
+| `MyAchievements` (static) | `IsActivated(UnlockableBase)` | Whether the player switched the thing off in the Toggler. That this is the Toggler's state is taken from its name and from `CanToggleActivation` next to it |
+| `SelectionGroupToggleSingleButtonTier` | `canSelect`, `CanSelect(bool)`, `runConfig` | Opening a tier button |
 | the offer lists | `GetEnumerator()`, `Contains`, `Remove`, `Add` | Taking locked things out, and putting them back if the game hands out the same list again after an item arrived |
 
 ## Methods called for traps (`GameReader.cs`)

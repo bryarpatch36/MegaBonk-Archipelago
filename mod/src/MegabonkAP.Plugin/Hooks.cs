@@ -17,13 +17,20 @@ namespace MegabonkAP.Plugin
     /// from being taken; the two offer hooks take locked weapons and tomes out of what the game
     /// may offer; and locked offers on screen are dimmed. When one of those fails it lets the game go on as if the mod were not there.
     /// A trap item is carried out from the per-frame turn, through the game's own methods (GameReader).
+    /// With the Unlock setting on, the game's questions about what the save has unlocked are
+    /// answered with yes for what may be used (the Unlocks below); with it off those methods are
+    /// not hooked at all.
     ///
     /// The names are those of game version 1.0.69. docs/hooks.md says which were seen working.
     /// </summary>
     internal static class Hooks
     {
-        /// <summary>After: runs after the game's method. Before: runs first, and false stops the game's method.</summary>
-        private sealed record Hook(string Type, string Method, int? Parameters, string? After, string Feature, string? Before = null);
+        /// <summary>
+        /// After: runs after the game's method. Before: runs first, and false stops the game's
+        /// method. First: the type name of the method's first parameter, where the game has
+        /// several methods of one name and length.
+        /// </summary>
+        private sealed record Hook(string Type, string Method, int? Parameters, string? After, string Feature, string? Before = null, string? First = null);
 
         private static readonly Hook[] All =
         {
@@ -51,6 +58,27 @@ namespace MegabonkAP.Plugin
             new("BackEscape", "Update", 0, null, "keeping Esc in the connection window from also going back in the menu behind it", nameof(BeforeBackEscape)),
         };
 
+        // The game's own record-keeping of achievements. Hooked only to know when the game is inside
+        // one of them: there it gets its own answers. Without all three no achievement is overridden.
+        private const string Records = "keeping the unlock override out of the game's own record of achievements, and Steam's";
+        private static readonly Hook[] Guards =
+        {
+            new("MyAchievements", "TryUnlock", 1, nameof(AfterBookkeeping), Records, nameof(BeforeBookkeeping)),
+            new("MyAchievements", "SyncToSteamAchievements", 0, nameof(AfterBookkeeping), Records, nameof(BeforeBookkeeping)),
+            new("SteamAchievementsManager", "CheckAchievements", 0, nameof(AfterBookkeeping), Records, nameof(BeforeBookkeeping)),
+        };
+
+        // What the game asks about a save. Each runs after the game's method and may turn its no into a yes.
+        private static readonly Hook Requirement =
+            new("MyAchievements", "IsUnlocked", 1, nameof(AfterIsUnlocked), "unlocking what needs an achievement your save does not have", First: "MyAchievement");
+        private static readonly Hook[] Unlocks =
+        {
+            new("MyAchievements", "IsPurchased", 1, nameof(AfterIsPurchased), "unlocking what your save has not bought"),
+            new("MyAchievements", "IsAvailable", 1, nameof(AfterIsAvailable), "unlocking what your save does not have, for use in a run"),
+            new("CharacterData", "IsBlackedOutInCharacterSelectionScreen", 0, nameof(AfterBlackedOut), "showing characters your save has not revealed"),
+            new("MapStatsWindow", "RefreshTiers", 0, nameof(AfterRefreshTiers), "unlocking tiers your save has not reached"),
+        };
+
         // Any one of these gives the overlay its turn on the game's own thread, in menus and in a run.
         private static readonly Hook[] Frames =
         {
@@ -63,7 +91,8 @@ namespace MegabonkAP.Plugin
         private static readonly Hook EnemyFallback =
             new("Enemy", "EnemyDied", 0, nameof(AfterEnemyDiedInstance), "miniboss and hidden boss checks");
 
-        public static int Wanted => All.Length;
+        /// <summary>How many of the game's methods are asked for. unlock: the Unlock setting.</summary>
+        public static int Wanted(bool unlock) => All.Length + (unlock ? Guards.Length + 1 + Unlocks.Length : 0);
 
         private static GameReader? _reader;
         private static ILog? _log;
@@ -74,7 +103,8 @@ namespace MegabonkAP.Plugin
         private static bool _runRefused;        // StartNewMap was stopped: what runs after it must not count a run
         private static readonly HashSet<string> Failed = new();
 
-        public static int Attach(Harmony harmony, GameReader reader, TypeFinder finder, ILog log)
+        /// <summary>unlock: the Unlock setting. Off: the game's unlock methods are left unhooked.</summary>
+        public static int Attach(Harmony harmony, GameReader reader, TypeFinder finder, ILog log, bool unlock)
         {
             _reader = reader;
             _log = log;
@@ -86,6 +116,21 @@ namespace MegabonkAP.Plugin
                 if (ok && hook.Method == "OnStageBossDied") reader.StageBossEvent = true;
                 if (ok) attached++;
             }
+            if (!unlock) return attached;
+
+            int guards = Guards.Count(hook => Attach(harmony, finder, log, hook));
+            attached += guards;
+            if (guards == Guards.Length)
+            {
+                reader.AchievementsGuarded = true;
+                if (Attach(harmony, finder, log, Requirement)) attached++;
+            }
+            else
+            {
+                log.Warn($"Not hooked: {Requirement.Type}.{Requirement.Method}, because the game's record-keeping could not be watched "
+                    + $"(see above). Not working: {Requirement.Feature}.");
+            }
+            attached += Unlocks.Count(hook => Attach(harmony, finder, log, hook));
             return attached;
         }
 
@@ -124,12 +169,14 @@ namespace MegabonkAP.Plugin
                 | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
             List<MethodInfo> targets = type.GetMethods(any)
                 .Where(m => m.Name == hook.Method && !m.IsAbstract && !m.IsGenericMethodDefinition
-                    && (hook.Parameters == null || m.GetParameters().Length == hook.Parameters))
+                    && (hook.Parameters == null || m.GetParameters().Length == hook.Parameters)
+                    && (hook.First == null || (m.GetParameters().Length > 0 && m.GetParameters()[0].ParameterType.Name == hook.First)))
                 .ToList();
             if (targets.Count == 0)
             {
                 log.Warn($"Hook missing: {hook.Type} has no method {hook.Method}"
                     + (hook.Parameters != null ? $" with {hook.Parameters} parameter(s)" : "")
+                    + (hook.First != null ? $", the first a {hook.First}" : "")
                     + $". Not working: {hook.Feature}. It has: {Dyn.Describe(type)}");
                 return false;
             }
@@ -202,6 +249,53 @@ namespace MegabonkAP.Plugin
         {
             try { return Typing == null || !Typing(); }
             catch (Exception) { return true; }
+        }
+
+        // ---- the game's questions about a save. Each leaves the game's answer standing when anything fails. ----
+
+        private static void AfterIsPurchased(object __0, ref bool __result)
+        {
+            GameReader? reader = _reader;
+            if (reader == null || __result) return;
+            try { __result = reader.Purchased(__0, __result); }
+            catch (Exception problem) { Report(nameof(AfterIsPurchased), problem); }
+        }
+
+        private static void AfterIsUnlocked(object __0, ref bool __result)
+        {
+            GameReader? reader = _reader;
+            if (reader == null || __result) return;
+            try { __result = reader.AchievementUnlocked(__0, __result); }
+            catch (Exception problem) { Report(nameof(AfterIsUnlocked), problem); }
+        }
+
+        private static void AfterIsAvailable(object __0, ref bool __result)
+        {
+            GameReader? reader = _reader;
+            if (reader == null || __result) return;
+            try { __result = reader.Available(__0, __result); }
+            catch (Exception problem) { Report(nameof(AfterIsAvailable), problem); }
+        }
+
+        private static void AfterBlackedOut(object __instance, ref bool __result)
+        {
+            GameReader? reader = _reader;
+            if (reader == null || !__result) return;
+            try { __result = reader.BlackedOut(__instance, __result); }
+            catch (Exception problem) { Report(nameof(AfterBlackedOut), problem); }
+        }
+
+        private static void AfterRefreshTiers(object __instance) =>
+            Safely(nameof(AfterRefreshTiers), r => r.TiersRefreshed(__instance));
+
+        private static void BeforeBookkeeping() => _reader?.Bookkeeping(begins: true);
+
+        private static void AfterBookkeeping() => _reader?.Bookkeeping(begins: false);
+
+        private static void Report(string where, Exception problem)
+        {
+            if (Failed.Add(where + problem.GetType().Name))
+                _log?.Warn($"{where} failed and is skipped: {problem.GetType().Name}: {problem.Message}");
         }
 
         private static long _nextOffersLook;

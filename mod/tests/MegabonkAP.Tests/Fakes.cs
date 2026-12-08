@@ -142,15 +142,40 @@ namespace MegabonkAP.Tests.FakeGame
     }
 
     public sealed class StageData { public string name = ""; }
-    public sealed class MapData { public EMap eMap; public GameList<StageData> stages = new(); }
-    public sealed class CharacterData { public ECharacter eCharacter; }
-    public sealed class WeaponData { public EWeapon eWeapon; }
-    public sealed class TomeData { public ETome eTome; }
+    public sealed class MyAchievement { public string internalName = ""; }
+
+    /// <summary>What a save can have locked. Each thing names the achievement that unlocks it, if any.</summary>
+    public class UnlockableBase
+    {
+        public MyAchievement? requirement;
+        public virtual MyAchievement? GetUnlockRequirement() => requirement;
+    }
+
+    public sealed class MapData : UnlockableBase { public EMap eMap; public GameList<StageData> stages = new(); }
+    public sealed class CharacterData : UnlockableBase { public ECharacter eCharacter; }
+    public sealed class WeaponData : UnlockableBase { public EWeapon eWeapon; }
+    public sealed class TomeData : UnlockableBase { public ETome eTome; }
+    public sealed class HatData : UnlockableBase { public string name = ""; }
+
+    /// <summary>The game's record of a save, as far as the mod asks it anything: what the player switched off in the Toggler.</summary>
+    public static class MyAchievements
+    {
+        public static readonly HashSet<object> SwitchedOff = new();
+        public static int Asked;
+        public static bool IsActivated(UnlockableBase unlockable) { Asked++; return !SwitchedOff.Contains(unlockable); }
+    }
+
+    public sealed class MapStatsWindow { public SelectionGroupToggleSingleButtonTier[] tierButtons = System.Array.Empty<SelectionGroupToggleSingleButtonTier>(); }
     public sealed class RenamedTomeData { public string title = ""; public ETome which; }      // a game update renamed the member
     public sealed class MyButtonCharacter { public CharacterData characterData = new(); }
     public sealed class PlainButton { public string label = ""; }
     public sealed class CharacterMenu { public ECharacter selectedCharacter; }
-    public sealed class SelectionGroupToggleSingleButtonTier { public RunConfig? runConfig; }
+    public sealed class SelectionGroupToggleSingleButtonTier
+    {
+        public RunConfig? runConfig;
+        public bool canSelect { get; private set; }
+        public void CanSelect(bool b) => canSelect = b;
+    }
     public sealed class ItemData { public string name = ""; }
 
     /// <summary>How the game hands an offer over: as "something upgradable" that must be asked for its real type.</summary>
@@ -268,6 +293,10 @@ namespace MegabonkAP.Tests.FakeGame
     public sealed class DataManager
     {
         public static DataManager? Instance;
+        public GameList<CharacterData> unsortedCharacterData = new();
+        public GameList<WeaponData> unsortedWeapons = new();
+        public GameList<TomeData> unsortedTomes = new();
+        public GameList<MapData> maps = new();
         public EnemyData GetEnemyData(EEnemy enemy) => new() { enemyName = enemy };
     }
 

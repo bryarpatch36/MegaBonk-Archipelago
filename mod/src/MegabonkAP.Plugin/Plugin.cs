@@ -54,6 +54,10 @@ namespace MegabonkAP.Plugin
             ConfigEntry<bool> locking = Config.Bind("Rules", "Lock", true,
                 "On, together with Strict: what you do not hold cannot be used. A locked character or map tier cannot be started, "
                 + "and locked weapons and tomes are not offered at a level-up. Off: you can use anything, it just does not count.");
+            ConfigEntry<bool> unlock = Config.Bind("Rules", "Unlock", true,
+                "On: while connected, what you may use counts as unlocked in the game, whatever your save has unlocked or bought: "
+                + "characters, weapons, tomes, maps and tiers. Your save is not changed. "
+                + "Off: the save decides as well, as before 0.7.0, and the game's unlock methods are not touched. Read at start.");
             ConfigEntry<string> mode = Config.Bind("Overlay", "Mode", "Compact",
                 "The on-screen tracker: Compact, Full (lists everything you hold) or Hidden. The key below steps through them.");
             ConfigEntry<string> key = Config.Bind("Overlay", "Key", "F8",
@@ -91,6 +95,7 @@ namespace MegabonkAP.Plugin
             {
                 Strict = strict.Value,
                 Lock = locking.Value,
+                Unlock = unlock.Value,
                 DeathLinkAllowed = deathLink.Value,
             };
             _tracker.KillRequested += (who, why) =>
@@ -104,8 +109,8 @@ namespace MegabonkAP.Plugin
             var reader = new GameReader(_tracker, log, finder.Find);
 
             var harmony = new Harmony(Id);
-            int hooked = Hooks.Attach(harmony, reader, finder, log);
-            log.Info($"{Name} {Version} loaded: {hooked} of {Hooks.Wanted} hooks attached, "
+            int hooked = Hooks.Attach(harmony, reader, finder, log, unlock.Value);
+            log.Info($"{Name} {Version} loaded: {hooked} of {Hooks.Wanted(unlock.Value)} hooks attached, "
                 + (!strict.Value ? "everything counts" : locking.Value ? "strict rules, locks on" : "strict rules, nothing locked") + ".");
 
             _mode = Overlay.ParseMode(mode.Value);

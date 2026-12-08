@@ -89,6 +89,12 @@ namespace MegabonkAP.Core
         /// </summary>
         public bool Lock { get; set; } = true;
 
+        /// <summary>
+        /// On: once the server has said what is held, the game is told that what may be used is
+        /// unlocked, whatever the save says. Off: the save decides, as it did before 0.7.0.
+        /// </summary>
+        public bool Unlock { get; set; } = true;
+
         /// <summary>Off: deaths are neither sent nor acted on, whatever the slot says.</summary>
         public bool DeathLinkAllowed { get; set; } = true;
 
@@ -495,14 +501,62 @@ namespace MegabonkAP.Core
         {
             lock (_gate)
             {
-                string? name = _list.Resolve("map", gameMap);
-                if (name == null || !Locking) return null;
-                CheckList.Map map = _list.Maps[name];
-                if (map.TierChecks.Count == 0)
-                    return Holds(map.Item) ? null : Refuse($"{name} is locked: you do not hold {map.Item}.");
-                int needed = Math.Max(tier, 1);
-                if (Copies(map.Item) >= needed) return null;
-                return Refuse($"{name} Tier {needed} is locked: it needs {needed} {map.Item}, you hold {Copies(map.Item)}.");
+                string? reason = RunProblem(gameMap, tier);
+                return reason == null ? null : Refuse(reason);
+            }
+        }
+
+        /// <summary>Why a run on this map and tier is locked, or null. Says nothing to the player.</summary>
+        private string? RunProblem(string? gameMap, int tier)
+        {
+            string? name = _list.Resolve("map", gameMap);
+            if (name == null || !Locking) return null;
+            CheckList.Map map = _list.Maps[name];
+            if (map.TierChecks.Count == 0)
+                return Holds(map.Item) ? null : $"{name} is locked: you do not hold {map.Item}.";
+            int needed = Math.Max(tier, 1);
+            if (Copies(map.Item) >= needed) return null;
+            return $"{name} Tier {needed} is locked: it needs {needed} {map.Item}, you hold {Copies(map.Item)}.";
+        }
+
+        // ------------------------------------------------------------------ what the save has not unlocked
+
+        /// <summary>
+        /// Whether the game is told that usable things are unlocked. Like the locks, not before
+        /// the server has said what is held: a game that is not connected is left as it is.
+        /// </summary>
+        public bool Unlocking
+        {
+            get { lock (_gate) return Unlock && _itemsKnown; }
+        }
+
+        /// <summary>
+        /// Whether a thing of the world, under the game's name, may be used right now: held, or
+        /// nothing is locked. Null: not a thing of the world. kind is character, weapon, tome or
+        /// map; a map counts from its first tier. Says nothing to the player.
+        /// </summary>
+        public bool? Usable(string kind, string? gameName)
+        {
+            lock (_gate)
+            {
+                string? name = _list.Resolve(kind, gameName);
+                if (name == null) return null;
+                return kind switch
+                {
+                    "character" => !Locking || Holds(_list.Characters[name].Item),
+                    "map" => RunProblem(gameName, 1) == null,
+                    _ => OfferAllowed(kind, gameName),
+                };
+            }
+        }
+
+        /// <summary>Whether this tier of a map may be played. Null: not a map of the world. Says nothing to the player.</summary>
+        public bool? TierUsable(string? gameMap, int tier)
+        {
+            lock (_gate)
+            {
+                if (_list.Resolve("map", gameMap) == null) return null;
+                return RunProblem(gameMap, tier) == null;
             }
         }
 

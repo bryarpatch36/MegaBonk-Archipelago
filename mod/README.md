@@ -1,6 +1,6 @@
 # MegabonkAP: the mod
 
-A BepInEx plugin for Megabonk that connects to the Manual world's slot and sends its checks as you play, so nothing has to be ticked by hand. It also locks what you do not hold yet, springs the traps you are sent and shows a tracker on screen. It uses the same `.apworld` and YAML as the Manual game: the mod is a second client for the same slot, and the Manual Client can stay open next to it.
+A BepInEx plugin for Megabonk that connects to the Manual world's slot and sends its checks as you play, so nothing has to be ticked by hand. It also locks what you do not hold yet, opens what you hold where your save has not unlocked it, springs the traps you are sent and shows a tracker on screen. It uses the same `.apworld` and YAML as the Manual game: the mod is a second client for the same slot, and the Manual Client can stay open next to it.
 
 This is an unofficial fan project. It is not affiliated with or endorsed by vedinad or the Archipelago project.
 
@@ -21,6 +21,7 @@ Version 0.6.0. It has been played on the real game up to version 0.4.1. The game
 | Traps (0.6.0) | Receiving them and carrying each out exactly once, also after a restart and on another computer: works against a local Archipelago 0.6.8 server. What each does in the game is not confirmed on the game: see [Traps](#traps) |
 | Hints in the tracker (0.7.0) | Hearing of the slot's hints when connecting and as they are made, and dropping one when its check is done: works against a local Archipelago 0.6.8 server. How they read on screen is tested against stand-ins, not seen in the game |
 | Typing the server, slot and password in the game (0.7.0) | The window's own behaviour is tested against stand-ins, and changing the settings of a running connection works against a local Archipelago 0.6.8 server. Not tried on the game: whether the game delivers typed text, and whether the menu behind the window holds still while you type |
+| Using what the save has not unlocked (0.7.0) | Which answers are changed, for what, and when not: tested against stand-ins. Not tried on the game: whether its menus and level-ups go by the methods the mod answers, and what its quest list makes of it. See [What your save has not unlocked](#what-your-save-has-not-unlocked) |
 | DeathLink | Works on the real game (0.3.3 and later) |
 | The miniboss hunt | Works on the real game (0.4.1) |
 | Graveyard checks (the Crypt Keys, Big Bob) | Tested against stand-ins, not confirmed on the game |
@@ -71,6 +72,7 @@ Install it one way or the other, not both, or the mod loads twice. The runs reco
 | `Strict` | on | A check only counts when you hold what the world's rules ask for: the character, the map tier, the weapon (or it is your character's own) or the tome. Off: everything counts |
 | `Lock` | on | With `Strict` on: what you do not hold cannot be used. A locked character, map or tier cannot be started, and locked weapons and tomes cannot be picked at a level-up; when a level-up offers nothing else, skipping it is free. Nothing is locked until the server has said what you hold. Off: anything can be used, it just does not count |
 | `DeathLink` | on | Follows the `death_link` option of your YAML. Off: never |
+| `Unlock` | on | While connected, what you may use counts as unlocked in the game, whatever your save has unlocked or bought: characters, weapons, tomes, maps and tiers. The save is not changed. Off: the save decides as well, as before 0.7.0, and the game's unlock methods are not hooked. See [What your save has not unlocked](#what-your-save-has-not-unlocked) |
 | `Mode` | `Compact` | The on-screen tracker: `Compact`, `Full` (lists everything you hold, green when its checks are done, and your open hints) or `Hidden`. The key steps through them and the choice is remembered |
 | `Key` | `F8` | The key that changes the view, as a Unity key name. `None`: no key |
 | `ControllerButtons` | `JoystickButton8+JoystickButton9` | Controller buttons that change the view when held together: by default clicking both sticks at once. Unity numbers an Xbox-style pad's buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 View, 7 Menu, 8 left stick, 9 right stick. `None`: no buttons |
@@ -106,6 +108,32 @@ Not yet tried on the real game, and what happens if it does not hold:
 - **Typed text.** The mod reads Unity's `Input.inputString`, which follows your keyboard layout. If the game's build does not deliver it, the mod notices after three key presses and reads the keys one by one instead, as on a US keyboard: letters, digits, and `. : - _ / @`, with Shift. Pasting does not depend on either.
 - **The menu behind the window.** While the window is open the mod switches off the menus' own keyboard and controller navigation (`EventSystem.sendNavigationEvents`) and the game's "back" key (`BackEscape.Update`), and puts both back when it closes. If the game reads some key another way, the menu behind may react to it while you type. The mouse is not held back.
 - If the window cannot be drawn or read, it closes with a `Connection window: ...` line in the log, and after three such failures stays off. The settings file works as before.
+
+## What your save has not unlocked
+
+Until 0.7.0 an item was a permission only: to play Calcium you needed `Character - Calcium` *and* a save that had unlocked Calcium. With `Unlock` on (the default), once the mod is connected and the server has said what you hold, it answers the game's own questions about your save. The game answers first; the mod only ever turns a no into a yes.
+
+| The game asks | The mod's answer |
+|---|---|
+| `MyAchievements.IsPurchased`: was this bought? | Yes, for a character, weapon, tome or map you may use |
+| `MyAchievements.IsUnlocked`: is this achievement done? | Yes, for the achievement that is the unlock requirement of such a thing. Every other achievement keeps the game's answer |
+| `MyAchievements.IsAvailable`: can this be used in a run? | Yes, for such a thing, unless the game says you switched it off in the Toggler (`IsActivated`) |
+| `CharacterData.IsBlackedOutInCharacterSelectionScreen`: is this character hidden in the menu? | No, for a character you may use |
+| `MapStatsWindow.RefreshTiers`: which tiers can be chosen? | A tier your tier items allow is made choosable, through the button's own `CanSelect` |
+
+- **"May use" is what the locks decide.** With `Strict` and `Lock` on: what you hold, a character's own weapon with that character, a tier with enough tier items. With either off, everything of the world. What you do not hold stays as your save has it, and the locks refuse it as before.
+- **Only things of the world.** Items, hats, shop upgrades, the map `Hell` and the four tomes the world does not have are never answered for.
+- **Your save is not changed.** The mod writes nothing to it and calls nothing of the game's that does. Until the mod is connected and knows what you hold, the game gets its own answers throughout. With `Unlock` off these methods are not hooked at all.
+- **Achievements and Steam.** "Is this achievement done?" is the one answer that could end up somewhere permanent if the game used it for its own records. So the mod also watches the three methods with which the game keeps those records: `MyAchievements.TryUnlock` (is an achievement newly done?), `MyAchievements.SyncToSteamAchievements` and `SteamAchievementsManager.CheckAchievements` (comparing with Steam). While the game is inside one of them it gets its own answers to everything. They are watched, not changed. If one of the three cannot be hooked, the achievement answer is not hooked either, and the log says so.
+- **Buying.** While connected, a thing you hold but have not bought counts as bought, so the game will not offer it for Silver. To buy it for real, play unconnected or with `Unlock` off.
+
+None of this has been tried on the real game. What a first session should show:
+
+- **Whether the game's menus and level-ups go by these five.** Every changed answer is written to the log once per thing: `Unlock: your save has not unlocked Calcium (character); the game's IsPurchased was answered with yes.` A log from a save that lacks something you hold shows which of the five the game used. If a thing stays locked and the log has no such line for it, the game decides it somewhere else.
+- **The quest list.** If the game's quest list goes by the same "is this achievement done?", the requirement of something you hold could show there as complete, with its reward to claim. Claiming is the game writing to your save. If a quest shows as complete that you have not done, do not claim it, and please report it.
+- **The Toggler.** Whether it lists what your save does not own, and whether switching such a thing off holds.
+
+Back up your save before the first session with this on, as before any modded play.
 
 ## Hints
 
@@ -147,7 +175,7 @@ Lines from the mod in `BepInEx/LogOutput.log` start with `[Info :MegabonkAP]` or
 
 | Line | Meaning |
 |---|---|
-| `MegabonkAP 0.6.0 loaded: 22 of 22 hooks attached` | Every game method was found. Fewer: a `Hook missing:` line above it names each one and what the type has instead |
+| `MegabonkAP 0.6.0 loaded: 30 of 30 hooks attached` | Every game method was found (22 of 22 with `Unlock` off). Fewer: a `Hook missing:` line above it names each one and what the type has instead |
 | `Connected to ... as ...: N of M checks done.` | The Archipelago side works |
 | `Run started: Forest Tier 1` | The run's map and tier were read |
 | `Playing as Fox.` | The character was read, a moment after the run started |
@@ -168,6 +196,11 @@ Lines from the mod in `BepInEx/LogOutput.log` start with `[Info :MegabonkAP]` or
 | `No slot name is set. Press F9 in the game's menus to type it in, or ...` | Nothing is sent until there is a slot name |
 | `Connection window: on screen.` | The connection window was drawn. `Connection window: ...` followed by a reason means it was closed because of that; after three failures it switches itself off and the settings file is the way |
 | `Overlay: on screen.` | The tracker was drawn. `Overlay: ...` followed by a reason means it was not; after three failures it switches itself off and the game goes on |
+| `Unlock: your save has not unlocked Calcium (character); the game's IsPurchased was answered with yes.` | The game asked about something your save lacks and you may use, and was told yes. Once per thing and method |
+| `Unlock: ... of the game's achievements are the requirement of a character, weapon, tome or map (77 read).` | The mod read from the game which achievement unlocks what. Written once, the first time the game asks about an achievement that is not done |
+| `Unlock: Sword (weapon) stays unavailable: the game says it is switched off (IsActivated).` | The Toggler's choice was kept |
+| `Unlock: your save has not reached Forest Tier 2; its button was made choosable.` | A tier button was opened in the map menu |
+| `Not hooked: MyAchievements.IsUnlocked, because the game's record-keeping could not be watched` | One of the three record-keeping methods is missing in this version of the game, so no achievement is answered for. Things that need one stay as the save has them |
 | `Calcium is locked: you do not hold Character - Calcium.` | A lock refused a character, map or tier. The same line shows on the overlay |
 | `Level-up weapons limited to the 3 of 14 you hold: ...` | Locked weapons (or tomes) were taken out of what the game may offer. Written when the outcome changes |
 | `Could not read ... from X. It has: ...` | A member is missing or renamed; the list after it is what the object has |
@@ -205,7 +238,7 @@ This copies four files to `BepInEx/plugins/MegabonkAP/`.
 ## How it is put together
 
 - `src/MegabonkAP.Core` holds everything that does not need the game: the Archipelago connection (`ArchipelagoLink`), the rules (`Tracker`), the names (`CheckList`, from `checks.json`, which `make_data.py` writes), and reading game objects by member name (`GameReader`, `Dyn`).
-- `src/MegabonkAP.Plugin` is the BepInEx plugin. It contains no game types. At start it finds twenty-two game methods by name (`Hooks.cs`) and runs a little code after each, or before the few it may stop; that code hands the game's object to `GameReader`. The overlay is drawn the same way: `Screen` finds Unity's and TextMeshPro's classes by name.
+- `src/MegabonkAP.Plugin` is the BepInEx plugin. It contains no game types. At start it finds up to thirty game methods by name (`Hooks.cs`) and runs a little code after each, or before the few it may stop; that code hands the game's object to `GameReader`. The overlay is drawn the same way: `Screen` finds Unity's and TextMeshPro's classes by name.
 - Because nothing is compiled against the game, a game update that renames a method costs one feature and a line in the log, not a mod that fails to load. The log names the missing member and lists what the object has instead.
 - [docs/hooks.md](docs/hooks.md) lists every game name the mod relies on.
 

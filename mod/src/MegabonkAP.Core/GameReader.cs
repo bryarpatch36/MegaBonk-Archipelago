@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 
 namespace MegabonkAP.Core
@@ -853,6 +854,254 @@ namespace MegabonkAP.Core
             if (offers.Said == message) return;
             offers.Said = message;
             _log.Info(message);
+        }
+
+        // ------------------------------------------------------------------ what the save has not unlocked
+        //
+        // An item used to be a permission only: the save had to have unlocked the thing as well.
+        // With the tracker's Unlock on, the game's own questions about a save ("is this bought?",
+        // "is this unlocked?") are answered with yes for what may be used, after the game has
+        // answered them itself. Nothing is written anywhere: the save is as it was, and so is the
+        // game once the answers stop.
+        //
+        // Only a no is ever turned into a yes, and only for a character, weapon, tome or map of
+        // the world that the locks allow. Every method here returns what the game is to be told.
+
+        /// <summary>The world's kinds of thing a save can have locked: the game's type, the member naming the thing, that member's enum.</summary>
+        private static readonly (string kind, string type, string member, string enumName)[] Unlockables =
+        {
+            ("character", "CharacterData", "eCharacter", "ECharacter"), ("weapon", "WeaponData", "eWeapon", "EWeapon"),
+            ("tome", "TomeData", "eTome", "ETome"), ("map", "MapData", "eMap", "EMap"),
+        };
+
+        private readonly Dictionary<long, (string kind, string name)?> _things = new();     // a game object -> what it is; null: none of the four
+        private readonly Dictionary<long, string?> _achievementNames = new();
+        private Dictionary<string, List<(string kind, string name)>>? _requirements;       // an achievement's name -> what it unlocks
+        private DateTime _requirementsNext;
+        private int _bookkeeping;
+        private DateTime _bookkeepingSince;
+        private bool _askingToggler;
+
+        /// <summary>
+        /// Set by the plugin when every one of the game's record-keeping methods is hooked (see
+        /// Bookkeeping). Until then no achievement is ever reported as done: the mod could not
+        /// keep that answer out of the game's own records.
+        /// </summary>
+        public bool AchievementsGuarded { get; set; }
+
+        /// <summary>
+        /// The game begins, or ends, a piece of its own record-keeping: deciding whether an
+        /// achievement is newly done (MyAchievements.TryUnlock), comparing its achievements with
+        /// Steam's (MyAchievements.SyncToSteamAchievements, SteamAchievementsManager.CheckAchievements).
+        /// In between it gets its own answers, so that nothing the save has not earned is written
+        /// down or sent to Steam.
+        /// </summary>
+        public void Bookkeeping(bool begins)
+        {
+            if (begins)
+            {
+                if (_bookkeeping++ == 0) _bookkeepingSince = Now();
+            }
+            else if (_bookkeeping > 0) _bookkeeping--;
+        }
+
+        /// <summary>MyAchievements.IsPurchased(UnlockableBase) answered: whether the thing was bought with silver.</summary>
+        public bool Purchased(object? unlockable, bool game)
+        {
+            if (game) return true;
+            (string kind, string name)? thing = Opened(unlockable);
+            if (thing == null) return false;
+            SayOpened(thing.Value, "IsPurchased");
+            return true;
+        }
+
+        /// <summary>
+        /// MyAchievements.IsUnlocked(MyAchievement) answered: whether an achievement is done. Yes
+        /// for one that is the requirement of something usable; every other achievement keeps the
+        /// game's answer.
+        /// </summary>
+        public bool AchievementUnlocked(object? achievement, bool game)
+        {
+            if (game) return true;
+            if (!AchievementsGuarded || achievement == null || Standing()) return false;
+            string? name = AchievementName(achievement);
+            if (name == null) return false;
+            Dictionary<string, List<(string kind, string name)>>? requirements = Requirements();
+            if (requirements == null || !requirements.TryGetValue(name, out List<(string kind, string name)>? unlocks)) return false;
+            foreach ((string kind, string name) thing in unlocks)
+            {
+                if (_tracker.Usable(thing.kind, thing.name) != true) continue;
+                SayOpened(thing, $"IsUnlocked, for its requirement {name}");
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// MyAchievements.IsAvailable(UnlockableBase) answered: whether the thing can be used in a
+        /// run. The game also says no to what the player switched off in its Toggler; that stays off.
+        /// </summary>
+        public bool Available(object? unlockable, bool game)
+        {
+            if (game || _askingToggler) return game;
+            (string kind, string name)? thing = Opened(unlockable);
+            if (thing == null) return false;
+            Type? achievements = _findType("MyAchievements");
+            MethodInfo? activated = achievements == null ? null : Dyn.Method(achievements, "IsActivated", 1);
+            object? on = null;
+            _askingToggler = true;                          // should the game work that out through IsAvailable, it gets its own answer
+            try { on = activated?.Invoke(null, new[] { unlockable }); }
+            catch (Exception) { /* cannot be asked */ }
+            finally { _askingToggler = false; }
+            if (on is not bool switchedOn)
+            {
+                Say("Unlock: the game's Toggler cannot be asked (MyAchievements.IsActivated), so IsAvailable keeps the game's answer."
+                    + (achievements == null ? "" : " MyAchievements has: " + Dyn.Describe(achievements)));
+                return false;
+            }
+            if (!switchedOn)
+            {
+                SayInfo($"Unlock: {thing.Value.name} ({thing.Value.kind}) stays unavailable: the game says it is switched off (IsActivated).");
+                return false;
+            }
+            SayOpened(thing.Value, "IsAvailable");
+            return true;
+        }
+
+        /// <summary>CharacterData.IsBlackedOutInCharacterSelectionScreen() answered: whether the character is hidden in the menu.</summary>
+        public bool BlackedOut(object? characterData, bool game)
+        {
+            if (!game) return false;
+            (string kind, string name)? thing = Opened(characterData);
+            if (thing == null || thing.Value.kind != "character") return true;
+            SayOpened(thing.Value, "IsBlackedOutInCharacterSelectionScreen", answer: "no");
+            return false;
+        }
+
+        /// <summary>
+        /// MapStatsWindow.RefreshTiers(): the game has just decided which tiers of a map can be
+        /// chosen. A tier the items allow is made choosable through the button's own CanSelect.
+        /// </summary>
+        public void TiersRefreshed(object? window)
+        {
+            if (window == null || Standing()) return;
+            object? buttons = Dyn.Get(window, "tierButtons");
+            if (buttons == null) { Missing(window, "the tier buttons (tierButtons)"); return; }
+            foreach (object? button in Dyn.Items(buttons))
+            {
+                if (button == null || Dyn.Bool(Dyn.Get(button, "canSelect"))) continue;
+                // a button without its run settings is left alone: the game would have nothing to start
+                string? map = Dyn.Name(Dyn.Get(button, "runConfig.mapData.eMap"));
+                int? index = Dyn.Int(Dyn.Get(button, "runConfig.mapTierIndex"));
+                if (map == null || index == null)
+                {
+                    SayInfo("Unlock: a tier the save has not reached has no run settings on its button (runConfig), so it stays as the save has it.");
+                    continue;
+                }
+                if (_tracker.TierUsable(map, index.Value + 1) != true) continue;
+                string? problem = Dyn.Invoke(button, "CanSelect", out _, true);
+                if (problem != null) { Say($"Unlock: a tier button could not be made choosable: {problem}"); return; }
+                SayInfo($"Unlock: your save has not reached {map} Tier {index.Value + 1}; its button was made choosable.");
+            }
+        }
+
+        /// <summary>True while nothing is to be overridden: the setting is off, the server has not spoken, or the game is keeping its records.</summary>
+        private bool Standing()
+        {
+            if (_bookkeeping > 0)
+            {
+                // those methods return within a frame. Still inside after seconds: one of them threw, and its end was never seen
+                if ((Now() - _bookkeepingSince).TotalSeconds < 5) return true;
+                _bookkeeping = 0;
+            }
+            return !_tracker.Unlocking;
+        }
+
+        /// <summary>The thing, when the game is to be told it is unlocked: of the world, and usable.</summary>
+        private (string kind, string name)? Opened(object? unlockable)
+        {
+            if (unlockable == null || Standing()) return null;
+            (string kind, string name)? thing = Thing(unlockable);
+            if (thing == null || _tracker.Usable(thing.Value.kind, thing.Value.name) != true) return null;
+            return thing;
+        }
+
+        /// <summary>
+        /// What one of the game's unlockables is, under the game's name, or null when it is none
+        /// of the world's four kinds (an item, a hat, a shop upgrade). Worked out once per object.
+        /// </summary>
+        private (string kind, string name)? Thing(object unlockable)
+        {
+            long id = Identity(unlockable);
+            if (_things.TryGetValue(id, out (string kind, string name)? known)) return known;
+            (string kind, string name)? found = null;
+            foreach ((string kind, string type, string member, string enumName) in Unlockables)
+            {
+                object? data = As(unlockable, type);
+                if (data == null) continue;
+                string? name = Dyn.Name(Dyn.First(data, member) ?? Dyn.OfEnum(data, enumName));
+                if (name != null) found = (kind, name);
+                else Missing(data, $"which {kind} this is ({member})");
+                break;
+            }
+            if (_things.Count >= 4096) _things.Clear();
+            _things[id] = found;
+            return found;
+        }
+
+        private string? AchievementName(object achievement)
+        {
+            long id = Identity(achievement);
+            if (_achievementNames.TryGetValue(id, out string? known)) return known;
+            string? name = Dyn.Get(achievement, "internalName") as string;
+            if (name == null) Missing(achievement, "an achievement's name (internalName)");
+            if (_achievementNames.Count >= 4096) _achievementNames.Clear();
+            _achievementNames[id] = name;
+            return name;
+        }
+
+        /// <summary>
+        /// Which achievements unlock a character, weapon, tome or map: read once from the game's
+        /// own lists (DataManager), by asking each thing for its requirement. Null until the game
+        /// has loaded them.
+        /// </summary>
+        private Dictionary<string, List<(string kind, string name)>>? Requirements()
+        {
+            if (_requirements != null) return _requirements;
+            DateTime now = Now();
+            if (now < _requirementsNext) return null;
+            _requirementsNext = now.AddSeconds(2);
+            object? data = Dyn.GetStatic(_findType("DataManager"), "Instance");
+            if (data == null) return null;
+
+            var found = new Dictionary<string, List<(string kind, string name)>>();
+            int things = 0;
+            foreach (string list in new[] { "unsortedCharacterData", "unsortedWeapons", "unsortedTomes", "maps" })
+            {
+                foreach (object? entry in Dyn.Items(Dyn.Get(data, list)))
+                {
+                    if (entry == null) continue;
+                    (string kind, string name)? thing = Thing(entry);
+                    if (thing == null) continue;
+                    things++;
+                    object? requirement = Dyn.First(entry, "GetUnlockRequirement()", "achievementRequirement", "AchievementRequirement");
+                    if (requirement == null || Dyn.Get(requirement, "internalName") is not string name || name.Length == 0) continue;
+                    if (!found.TryGetValue(name, out List<(string kind, string name)>? unlocks)) found[name] = unlocks = new();
+                    unlocks.Add(thing.Value);
+                }
+            }
+            if (things == 0) return null;                   // the game's lists are still empty
+            _requirements = found;
+            _log.Info($"Unlock: {found.Count} of the game's achievements are the requirement of a character, weapon, tome or map ({things} read).");
+            return found;
+        }
+
+        private void SayOpened((string kind, string name) thing, string asked, string answer = "yes") =>
+            SayInfo($"Unlock: your save has not unlocked {thing.name} ({thing.kind}); the game's {asked} was answered with {answer}.");
+
+        private void SayInfo(string message)
+        {
+            if (_said.Add(message)) _log.Info(message);
         }
 
         // ------------------------------------------------------------------ inside

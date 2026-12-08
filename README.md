@@ -15,13 +15,14 @@ This is an unofficial fan project. It is not affiliated with or endorsed by vedi
 | Hosting a seed, connecting as the slot, sending checks, receiving items, reaching the goal | Works against a local Archipelago 0.6.8 server (automated test, no game involved) |
 | Playing it on the real game with the mod: checks sent by themselves, locks, the tracker, DeathLink, the miniboss hunt | Works on the real game. Not yet confirmed there: the Graveyard checks, Spooky Steve, the challenge checks ([mod/README.md](mod/README.md)) |
 | Traps (world 0.4.0, mod 0.6.0) | Generating them and delivering each exactly once works against a local Archipelago 0.6.8 server. What each does inside the game is not yet confirmed there ([mod/README.md](mod/README.md#traps)) |
+| Using what your save has not unlocked, with the mod (mod 0.7.0) | Tested against stand-ins for the game's classes. Not yet tried on the real game ([mod/README.md](mod/README.md#what-your-save-has-not-unlocked)) |
 | Playing it on the real game without the mod, ticking every check in the Manual Client | Works |
 
 ## What you need
 
 - Archipelago 0.6.8 or newer, installed on your PC. The archipelago.gg website cannot generate custom worlds, so one player generates the multiworld locally.
 - Megabonk, any platform.
-- A save that already has most of the game unlocked. An Archipelago item only gives you *permission*; the game still has to offer the thing. See "Things your save has not unlocked" below.
+- Without the mod: a save that already has most of the game unlocked. An Archipelago item only gives you *permission*; the game still has to offer the thing. With the mod (0.7.0) this is meant to be no longer needed, but that part has not been tried on the real game yet. See "Things your save has not unlocked" below.
 - Recommended: the **Toggler** shop upgrade (the game offers it for Silver once you own 40 unlocks). It switches weapons and tomes off before a run, so the game keeps the rules for you.
 
 ## Install and play
@@ -53,7 +54,9 @@ Without the mod these rules are on your honour, as in any Manual game. The mod e
 
 ### Things your save has not unlocked
 
-If you are sent a character, weapon, tome or map tier that your save has not unlocked yet, you cannot use it until you unlock it in the game the normal way. Three ways to deal with that:
+**With the mod, 0.7.0 or newer.** While it is connected, the mod tells the game that the characters, weapons, tomes, maps and tiers you may use are unlocked, whatever your save has unlocked or bought. Your save is not changed, and the `Unlock` setting switches this off. It has not been tried on the real game yet: [mod/README.md](mod/README.md#what-your-save-has-not-unlocked) says exactly what it does and what is still open. Until it is confirmed, keep one of the ways below in mind.
+
+**Without the mod, or with `Unlock` off.** If you are sent a character, weapon, tome or map tier that your save has not unlocked yet, you cannot use it until you unlock it in the game the normal way. Three ways to deal with that:
 
 - Play on a save with everything unlocked. This is the simplest.
 - Otherwise, before generating, list the checks you cannot reach under `exclude_locations` in your YAML (for example `Vlad - Complete a Run`, `Vlad - Reach Level 30`, `Blood Magic - Reach Level 10`). Excluded checks only ever hold filler, so nobody waits on them.

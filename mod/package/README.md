@@ -1,6 +1,6 @@
 # Megabonk Archipelago
 
-Connects Megabonk to an [Archipelago](https://archipelago.gg) multiworld: the mod watches the game and sends your checks by itself, locks what you do not hold yet, springs the traps you are sent, lets you type the server and slot in the game (`F9` in the menus), and shows a tracker on screen (`F8`, or clicking both sticks of a controller, changes its view; `F7`, or clicking the left stick while holding the left bumper, moves it). It goes with the `manual_megabonk_ap` world, on the same [Releases page](https://github.com/bryarpatch36/MegaBonk-Archipelago/releases).
+Connects Megabonk to an [Archipelago](https://archipelago.gg) multiworld: the mod watches the game and sends your checks by itself, locks what you do not hold yet, opens what you hold where your save has not unlocked it, springs the traps you are sent, lets you type the server and slot in the game (`F9` in the menus), and shows a tracker on screen (`F8`, or clicking both sticks of a controller, changes its view; `F7`, or clicking the left stick while holding the left bumper, moves it). It goes with the `manual_megabonk_ap` world, on the same [Releases page](https://github.com/bryarpatch36/MegaBonk-Archipelago/releases).
 
 This is an unofficial fan project. It is not affiliated with or endorsed by vedinad or the Archipelago project.
 
@@ -22,6 +22,7 @@ This is an unofficial fan project. It is not affiliated with or endorsed by vedi
 | `Strict` | on | A check only counts when you hold what the world's rules ask for |
 | `Lock` | on | With `Strict` on: a character, map or tier you do not hold cannot be started, and weapons and tomes you do not hold cannot be picked. A level-up with only locked offers can be skipped for free |
 | `DeathLink` | on | Follows the `death_link` option of your YAML. Off: never |
+| `Unlock` | on | While connected, what you may use counts as unlocked in the game, whatever your save has unlocked or bought. The save is not changed. New in 0.7.0 and not yet confirmed on the game. Off: the save decides as well |
 | `Mode` | `Compact` | The on-screen tracker: `Compact`, `Full` or `Hidden` |
 | `Key` | `F8` | Steps through the tracker's views. `None`: no key |
 | `ControllerButtons` | `JoystickButton8+JoystickButton9` | Controller buttons that do the same when held together: by default both sticks clicked at once |

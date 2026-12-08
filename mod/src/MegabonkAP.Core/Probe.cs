@@ -64,6 +64,8 @@ namespace MegabonkAP.Core
             "UpgradeButton", "IUpgradable", "MyButton", "MyButtonNormal", "MyButtonCharacter", "UnlockUtility", "UpgradeInventoryUI",
             "EnemyManager", "SummonerController", "BaseSummoner", "StageSummoner", "StageTimeline", "TimelineEvent", "ETimelineEvent",
             "PlayerStatusEffects", "EStatusEffect", "SpawnPositions", "MyTime",
+            "MyAchievements", "SteamAchievementsManager", "MapStatsWindow", "SelectionGroupToggleSingleButton",
+            "SelectionGroupToggleSingleButtonTier", "MapSelectionUi", "BackEscape", "MyInputManager",
             "EMap", "ECharacter", "EWeapon", "ETome", "EEnemy", "EEnemyFlag", "EItem", "EDungeonType",
         };
 

@@ -62,10 +62,17 @@ namespace MegabonkAP.Core
             foreach (char c in text)
             {
                 if (c == '\b') { if (value.Length > 0) value.Length--; }
-                else if (c >= ' ' && c != (char)127 && value.Length < MaxLength) value.Append(c);
+                else if (c >= ' ' && c != (char)127 && value.Length < MaxLength && (Focus != Server || InAddress(c))) value.Append(c);
             }
             _values[Focus] = value.ToString();
         }
+
+        /// <summary>
+        /// Whether an address can hold this character: a host name or number, a port, ws:// or
+        /// wss:// before it, [ ] round an IPv6 number. Anything else typed into the server field
+        /// is a slip (the ' key sits next to Enter) and would only make the address unusable.
+        /// </summary>
+        private static bool InAddress(char c) => char.IsLetterOrDigit(c) || ".-:/[]_".IndexOf(c) >= 0;
 
         /// <summary>Add the clipboard's text to the field in focus: its first line, without the spaces around it.</summary>
         public void Paste(string? text)

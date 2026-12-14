@@ -129,12 +129,17 @@ internal static class Program
         foreach (string line in System.Text.RegularExpressions.Regex.Replace(after1, "<[^>]+>", "").Split('\n'))
             Console.WriteLine("      | " + line);
 
-        // 2. strict rules, a run they do not permit (Desert without a Desert tier)
-        tracker.RunStarted(character, "Desert", 1);
+        // 2. strict rules, a run they do not permit: as a character whose item is not held. Which
+        //    character that is depends on the seed, and so does every other choice: the three checks
+        //    above may have just sent the Desert tier, say. So their items are waited for first.
+        Wait(() => link.ReceivedItems.Count >= start.Count + 3, 5);
+        CheckList.Character stranger = list.Characters.Values.First(c => !link.ReceivedItems.Contains(c.Item));
+        int refusals = log.Lines.Count(l => l.Contains("This run does not count"));
+        tracker.RunStarted(stranger.Name, "Forest", 1);
         tracker.StageBossDied(true);
         Thread.Sleep(1500);
-        Expect(!link.IsChecked(list.Maps["Desert"].TierChecks[0]), "a Desert run without the Desert tier item sent nothing");
-        Expect(log.Lines.Any(l => l.Contains("This run does not count")), "and the log said why");
+        Expect(!link.IsChecked(stranger.RunCheck), $"a run as {stranger.Name}, whose item is not held, sent nothing");
+        Expect(log.Lines.Count(l => l.Contains("This run does not count")) > refusals, "and the log said why");
 
         // 3. items arrive from the checks above; the tracker must see them without reconnecting
         int before = start.Count;

@@ -35,7 +35,7 @@ namespace MegabonkAP.Core
         private readonly Func<DateTime> _now;
 
         private int _lastFrame = -1;
-        private long _lastTurn;
+        private DateTime _lastTurn;
         private bool _navigationHeld;       // the menus' keys were switched off by this window
         private bool _waiting;              // a connection was asked for and has not come to anything yet
         private DateTime? _closeAt;
@@ -188,8 +188,8 @@ namespace MegabonkAP.Core
                 _lastFrame = frame.Value;
                 return true;
             }
-            long now = Environment.TickCount64;         // no frame count: turns closer than this are one frame
-            if (now - _lastTurn < 4) return false;
+            DateTime now = _now();                      // no frame count: turns closer than this are one frame
+            if (Math.Abs((now - _lastTurn).TotalMilliseconds) < 4) return false;
             _lastTurn = now;
             return true;
         }

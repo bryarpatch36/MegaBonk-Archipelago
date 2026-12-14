@@ -6,7 +6,7 @@ This is an unofficial fan project. It is not affiliated with or endorsed by vedi
 
 ## Status
 
-Version 0.7.0. It has been played on the real game up to version 0.4.1. The game version it was written against is 1.0.69, with BepInEx 6.0.0-be.788 installed through r2modman. 0.5.0 changes names only: the game ID, the plugin ID and the settings file. 0.6.0 adds the traps and moving the tracker. 0.7.0 adds the hints in the tracker, the window for typing the server and slot in the game, and using what the save has not unlocked. Nothing of 0.6.0 or 0.7.0 has been played on the real game yet; the table says how far each was tested without it.
+Version 0.7.0. It has been played on the real game up to version 0.4.1. The game version it was written against is 1.0.69, with BepInEx 6.0.0-be.788 installed through r2modman. 0.5.0 changes names only: the game ID, the plugin ID and the settings file. 0.6.0 adds the traps and moving the tracker. 0.7.0 adds the hints in the tracker, the window for typing the server and slot in the game, and using what the save has not unlocked. 0.7.0 has been started on the real game once, in the menus only: all 30 hooks attached and the connection window was used. No run has been played with 0.6.0 or 0.7.0 yet; the table says how far each part was tested without one.
 
 | Part | State |
 |---|---|
@@ -20,8 +20,8 @@ Version 0.7.0. It has been played on the real game up to version 0.4.1. The game
 | Moving the tracker (0.6.0): the move key, and a place of its own in the menus | Not confirmed on the game. The key is read the same way as the view key, which works there |
 | Traps (0.6.0) | Receiving them and carrying each out exactly once, also after a restart and on another computer: works against a local Archipelago 0.6.8 server. What each does in the game is not confirmed on the game: see [Traps](#traps) |
 | Hints in the tracker (0.7.0) | Hearing of the slot's hints when connecting and as they are made, and dropping one when its check is done: works against a local Archipelago 0.6.8 server. How they read on screen is tested against stand-ins, not seen in the game |
-| Typing the server, slot and password in the game (0.7.0) | The window's own behaviour is tested against stand-ins, and changing the settings of a running connection works against a local Archipelago 0.6.8 server. Not tried on the game: whether the game delivers typed text, and whether the menu behind the window holds still while you type |
-| Using what the save has not unlocked (0.7.0) | Which answers are changed, for what, and when not: tested against stand-ins. Not tried on the game: whether its menus and level-ups go by the methods the mod answers, and what its quest list makes of it. See [What your save has not unlocked](#what-your-save-has-not-unlocked) |
+| Typing the server, slot and password in the game (0.7.0) | Works on the real game as far as one session's log shows: the window was drawn, typed text arrived (through `Input.inputString`; the fallback was not needed), an address with a stray character in it was reported as unusable, with the reason, and the corrected one connected. Not shown by a log: whether the menu behind the window holds still while you type. Not tried: pasting, and opening it from a controller |
+| Using what the save has not unlocked (0.7.0) | Which answers are changed, for what, and when not: tested against stand-ins. On the real game (1.0.69) all eight hooks attach. Not tried there: whether its menus and level-ups go by the methods the mod answers, and what its quest list makes of it. The one session so far had an unlock-everything mod installed, which answers first, so the mod had nothing to answer. See [What your save has not unlocked](#what-your-save-has-not-unlocked) |
 | DeathLink | Works on the real game (0.3.3 and later) |
 | The miniboss hunt | Works on the real game (0.4.1) |
 | Graveyard checks (the Crypt Keys, Big Bob) | Tested against stand-ins, not confirmed on the game |
@@ -98,15 +98,17 @@ In the menus, `F9` (or clicking the left stick while holding the right bumper) o
 | `Backspace` | | Take one character off its end |
 | `Esc`, or `F9` again | `B` | Close the window without connecting |
 
+The server field only takes what an address can hold: letters, digits and `. - : / [ ] _`. Anything else typed or pasted there is dropped.
+
 - `Enter` writes the three values to the settings file, drops the connection there was, and connects with the new ones. The window says how that went: `Connected as Bonker. These settings are saved.`, after which it closes by itself, or the server's reason, such as a slot name the room does not have. A password is shown as stars; in the settings file it is plain text, as before.
 - It only opens in the menus, and closes if a run begins. During a run the key says so on the tracker.
 - Connecting to another seed or slot is treated as it always was when the mod met a different seed: checks already sent stay sent, checks still waiting from an earlier session with the old seed are dropped, and checks earned since the game started that have not been sent yet go to the new one.
 - A controller can open the window, move through it, paste and connect, but it cannot type. Steam's on-screen keyboard counts as a keyboard to the game and may serve; that has not been tried.
 
-Not yet tried on the real game, and what happens if it does not hold:
+What it relies on, and what happens if that does not hold:
 
-- **Typed text.** The mod reads Unity's `Input.inputString`, which follows your keyboard layout. If the game's build does not deliver it, the mod notices after three key presses and reads the keys one by one instead, as on a US keyboard: letters, digits, and `. : - _ / @`, with Shift. Pasting does not depend on either.
-- **The menu behind the window.** While the window is open the mod switches off the menus' own keyboard and controller navigation (`EventSystem.sendNavigationEvents`) and the game's "back" key (`BackEscape.Update`), and puts both back when it closes. If the game reads some key another way, the menu behind may react to it while you type. The mouse is not held back.
+- **Typed text.** The mod reads Unity's `Input.inputString`, which follows your keyboard layout. On the real game (1.0.69) it delivers what is typed. Should a build of the game not deliver it, the mod notices after three key presses and reads the keys one by one instead, as on a US keyboard: letters, digits, and `. : - _ / @`, with Shift. Pasting does not depend on either.
+- **The menu behind the window.** Not confirmed on the game. While the window is open the mod switches off the menus' own keyboard and controller navigation (`EventSystem.sendNavigationEvents`) and the game's "back" key (`BackEscape.Update`), and puts both back when it closes. If the game reads some key another way, the menu behind may react to it while you type. The mouse is not held back.
 - If the window cannot be drawn or read, it closes with a `Connection window: ...` line in the log, and after three such failures stays off. The settings file works as before.
 
 ## What your save has not unlocked
@@ -127,7 +129,7 @@ Until 0.7.0 an item was a permission only: to play Calcium you needed `Character
 - **Achievements and Steam.** "Is this achievement done?" is the one answer that could end up somewhere permanent if the game used it for its own records. So the mod also watches the three methods with which the game keeps those records: `MyAchievements.TryUnlock` (is an achievement newly done?), `MyAchievements.SyncToSteamAchievements` and `SteamAchievementsManager.CheckAchievements` (comparing with Steam). While the game is inside one of them it gets its own answers to everything. They are watched, not changed. If one of the three cannot be hooked, the achievement answer is not hooked either, and the log says so.
 - **Buying.** While connected, a thing you hold but have not bought counts as bought, so the game will not offer it for Silver. To buy it for real, play unconnected or with `Unlock` off.
 
-None of this has been tried on the real game. What a first session should show:
+On the real game (1.0.69) the eight methods are found and hooked; that the game then goes by the mod's answers has not been tried. **An unlock-everything mod must be off for that**: it answers the same four questions first, so everything counts as unlocked and the mod has nothing to answer (the locks still refuse what you do not hold). What a first session without one should show:
 
 - **Whether the game's menus and level-ups go by these five.** Every changed answer is written to the log once per thing: `Unlock: your save has not unlocked Calcium (character); the game's IsPurchased was answered with yes.` A log from a save that lacks something you hold shows which of the five the game used. If a thing stays locked and the log has no such line for it, the game decides it somewhere else.
 - **The quest list.** If the game's quest list goes by the same "is this achievement done?", the requirement of something you hold could show there as complete, with its reward to claim. Claiming is the game writing to your save. If a quest shows as complete that you have not done, do not claim it, and please report it.

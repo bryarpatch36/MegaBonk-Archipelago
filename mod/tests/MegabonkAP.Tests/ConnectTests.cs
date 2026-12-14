@@ -42,6 +42,27 @@ namespace MegabonkAP.Tests
         }
 
         [Fact]
+        public void TheServerFieldOnlyTakesWhatAnAddressCanHold()
+        {
+            var form = new ConnectForm();
+            form.Show("", "", "");
+            form.Type("localhost:38281'");                             // as typed on the real game: ' sits next to Enter
+            Assert.Equal("localhost:38281", form.ServerText);
+            form.Clear();
+            form.Type("wss://my-room.example_1.org:443 \"#;");
+            Assert.Equal("wss://my-room.example_1.org:443", form.ServerText);
+            form.Clear();
+            form.Paste("  [::1]:38281'  ");
+            Assert.Equal("[::1]:38281", form.ServerText);
+            form.Next();
+            form.Type("Bonk'er #1");                                    // a slot name and a password may hold anything
+            form.Next();
+            form.Type("it's \"secret\"");
+            Assert.Equal("Bonk'er #1", form.SlotText);
+            Assert.Equal("it's \"secret\"", form.PasswordText);
+        }
+
+        [Fact]
         public void TheFieldsGoRoundBothWays()
         {
             var form = new ConnectForm();
@@ -134,8 +155,11 @@ namespace MegabonkAP.Tests
         {
             var form = new ConnectForm();
             form.Show("", "", "");
+            form.Next();                                                // a slot name may hold anything
             form.Type("<size=900%>x");
             Assert.Contains("<noparse><size=900%>x</noparse>", form.Render());
+            form.Show("<b>from the settings file", "", "");             // and so may a server the file was edited to
+            Assert.Contains("<noparse><b>from the settings file</noparse>", form.Render());
         }
     }
 
@@ -521,7 +545,7 @@ namespace MegabonkAP.Tests
             window.Pump();
             window.Pump();
             Assert.Equal("ab", window.Form.SlotText);
-            System.Threading.Thread.Sleep(20);
+            _now = _now.AddMilliseconds(20);
             window.Pump();
             Assert.Equal("abab", window.Form.SlotText);
         }

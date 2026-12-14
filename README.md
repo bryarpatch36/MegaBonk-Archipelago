@@ -15,8 +15,8 @@ This is an unofficial fan project. It is not affiliated with or endorsed by vedi
 | Hosting a seed, connecting as the slot, sending checks, receiving items, reaching the goal | Works against a local Archipelago 0.6.8 server (automated test, no game involved) |
 | Playing it on the real game with the mod: checks sent by themselves, locks, the tracker, DeathLink, the miniboss hunt | Works on the real game. Not yet confirmed there: the Graveyard checks, Spooky Steve, the challenge checks ([mod/README.md](mod/README.md)) |
 | Traps (world 0.4.0, mod 0.6.0) | Generating them and delivering each exactly once works against a local Archipelago 0.6.8 server. What each does inside the game is not yet confirmed there ([mod/README.md](mod/README.md#traps)) |
-| Hints in the tracker, and typing the server and slot in the game (mod 0.7.0) | Hints work against a local Archipelago 0.6.8 server, and so does changing the connection's settings. The window itself is tested against stand-ins. Neither has been tried on the real game ([mod/README.md](mod/README.md)) |
-| Using what your save has not unlocked, with the mod (mod 0.7.0) | Tested against stand-ins for the game's classes. Not yet tried on the real game ([mod/README.md](mod/README.md#what-your-save-has-not-unlocked)) |
+| Hints in the tracker, and typing the server and slot in the game (mod 0.7.0) | Hints work against a local Archipelago 0.6.8 server; how they look on screen has not been tried on the real game. The window works on the real game: typing an address and slot there and connecting ([mod/README.md](mod/README.md#connecting-from-inside-the-game)) |
+| Using what your save has not unlocked, with the mod (mod 0.7.0) | Tested against stand-ins for the game's classes. Its hooks attach on the real game; whether the game then goes by them has not been tried there ([mod/README.md](mod/README.md#what-your-save-has-not-unlocked)) |
 | Playing it on the real game without the mod, ticking every check in the Manual Client | Works |
 
 ## What you need
@@ -61,7 +61,7 @@ Without the mod these rules are on your honour, as in any Manual game. The mod e
 
 - Play on a save with everything unlocked. This is the simplest.
 - Otherwise, before generating, list the checks you cannot reach under `exclude_locations` in your YAML (for example `Vlad - Complete a Run`, `Vlad - Reach Level 30`, `Blood Magic - Reach Level 10`). Excluded checks only ever hold filler, so nobody waits on them.
-- Install an everything unlock Mod using a mod manager. I used "UnlockEverything" by lukeod installed via r2modman. 
+- Install an everything unlock Mod using a mod manager. I used "UnlockEverything" by lukeod installed via r2modman. With one installed, the mod's own `Unlock` has nothing left to do: use one or the other. 
 
 ## Checks and options
 

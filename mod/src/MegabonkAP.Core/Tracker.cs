@@ -60,13 +60,17 @@ namespace MegabonkAP.Core
         private bool _trapsReady;                                // the server has said how far an earlier start got
         private DateTime _nextTrap = DateTime.MinValue;
 
+        // hints: what the server has told this slot about where things are
+        private List<ServerHint> _hints = new();                 // the ones still open
+        private bool _hintsKnown;                                // the server has said which there are, for this seed
+
         /// <summary>A trap that is due: its place among the received items (from 1), its item and what it does.</summary>
         public sealed record Trap(int Position, string Item, string Effect);
 
-        /// <summary>How long a run must have been going before a trap arrives.</summary>
+        /// <summary>How long a run must have been going before a trap arrives, unless the seed says otherwise (trap_delay).</summary>
         public static readonly TimeSpan TrapDelay = TimeSpan.FromSeconds(10);
 
-        /// <summary>The pause between two traps.</summary>
+        /// <summary>The pause between two traps, unless the seed says otherwise (trap_gap).</summary>
         public static readonly TimeSpan TrapGap = TimeSpan.FromSeconds(15);
 
         /// <summary>A line for the player: an item arrived, a check went out, something was refused.</summary>
@@ -84,6 +88,12 @@ namespace MegabonkAP.Core
         /// the server has said what is held.
         /// </summary>
         public bool Lock { get; set; } = true;
+
+        /// <summary>
+        /// On: once the server has said what is held, the game is told that what may be used is
+        /// unlocked, whatever the save says. Off: the save decides, as it did before 0.7.0.
+        /// </summary>
+        public bool Unlock { get; set; } = true;
 
         /// <summary>Off: deaths are neither sent nor acted on, whatever the slot says.</summary>
         public bool DeathLinkAllowed { get; set; } = true;
@@ -121,7 +131,7 @@ namespace MegabonkAP.Core
                 _stageBosses = 0;
                 _runCounted = false;
                 _refusalSaid = false;
-                DateTime first = _now() + TrapDelay;
+                DateTime first = _now() + TimeSpan.FromSeconds(TrapSetting("delay", (int)TrapDelay.TotalSeconds));
                 if (first > _nextTrap) _nextTrap = first;
                 _log.Info($"Run started: {_map ?? "unknown map"}" + (_tier > 0 ? $" Tier {_tier}" : "")
                     + (_character != null ? $" as {_character}" : "") + (_challenge != null ? $", challenge {_challenge}" : ""));
@@ -375,7 +385,7 @@ namespace MegabonkAP.Core
             {
                 if (trap.Position <= _itemsActedOn) return;
                 _itemsActedOn = trap.Position;
-                _nextTrap = _now() + TrapGap;
+                _nextTrap = _now() + TimeSpan.FromSeconds(TrapSetting("gap", (int)TrapGap.TotalSeconds));
                 if (problem == null)
                 {
                     _log.Info($"Trap sprung: {trap.Item}.");
@@ -389,6 +399,42 @@ namespace MegabonkAP.Core
                 SaveState();
                 if (_link.Connected) _link.SetItemsActedOn(_itemsActedOn);
             }
+        }
+
+        /// <summary>
+        /// Something about the traps that the seed's YAML may have set ("slow_seconds", "pack_size",
+        /// "delay"): the slot's value kept within its bounds, or the usual value when the seed is
+        /// older than the option, the server has not been reached yet, or the value makes no sense.
+        /// fallback: for a key the list does not know.
+        /// </summary>
+        public int TrapSetting(string key, int fallback = 0)
+        {
+            lock (_gate)
+            {
+                if (!_list.TrapSettings.TryGetValue(key, out CheckList.TrapSetting? setting)) return fallback;
+                int? asked = _link.Connected ? AsInt(_link.SlotValue(setting.Option)) : null;
+                if (asked != null) _trapSettings[key] = Math.Clamp(asked.Value, setting.Min, setting.Max);
+                return _trapSettings.TryGetValue(key, out int known) ? known : setting.Default;
+            }
+        }
+
+        // as last read from the slot, so a lost connection in the middle of a run changes nothing
+        private readonly Dictionary<string, int> _trapSettings = new();
+        private string? _trapSettingsSaid;
+
+        /// <summary>Write the trap settings that differ from the usual ones to the log, once per change.</summary>
+        private void SayTrapSettings()
+        {
+            var changed = new List<string>();
+            foreach (KeyValuePair<string, CheckList.TrapSetting> setting in _list.TrapSettings)
+            {
+                int value = TrapSetting(setting.Key);
+                if (value != setting.Value.Default) changed.Add($"{setting.Value.Option} {value}");
+            }
+            string said = string.Join(", ", changed);
+            if (said == (_trapSettingsSaid ?? "")) return;
+            _trapSettingsSaid = said;
+            _log.Info(said.Length > 0 ? $"Trap settings of this seed: {said}." : "Trap settings of this seed: the usual ones.");
         }
 
         private static string TrapName(string item) =>
@@ -455,14 +501,62 @@ namespace MegabonkAP.Core
         {
             lock (_gate)
             {
-                string? name = _list.Resolve("map", gameMap);
-                if (name == null || !Locking) return null;
-                CheckList.Map map = _list.Maps[name];
-                if (map.TierChecks.Count == 0)
-                    return Holds(map.Item) ? null : Refuse($"{name} is locked: you do not hold {map.Item}.");
-                int needed = Math.Max(tier, 1);
-                if (Copies(map.Item) >= needed) return null;
-                return Refuse($"{name} Tier {needed} is locked: it needs {needed} {map.Item}, you hold {Copies(map.Item)}.");
+                string? reason = RunProblem(gameMap, tier);
+                return reason == null ? null : Refuse(reason);
+            }
+        }
+
+        /// <summary>Why a run on this map and tier is locked, or null. Says nothing to the player.</summary>
+        private string? RunProblem(string? gameMap, int tier)
+        {
+            string? name = _list.Resolve("map", gameMap);
+            if (name == null || !Locking) return null;
+            CheckList.Map map = _list.Maps[name];
+            if (map.TierChecks.Count == 0)
+                return Holds(map.Item) ? null : $"{name} is locked: you do not hold {map.Item}.";
+            int needed = Math.Max(tier, 1);
+            if (Copies(map.Item) >= needed) return null;
+            return $"{name} Tier {needed} is locked: it needs {needed} {map.Item}, you hold {Copies(map.Item)}.";
+        }
+
+        // ------------------------------------------------------------------ what the save has not unlocked
+
+        /// <summary>
+        /// Whether the game is told that usable things are unlocked. Like the locks, not before
+        /// the server has said what is held: a game that is not connected is left as it is.
+        /// </summary>
+        public bool Unlocking
+        {
+            get { lock (_gate) return Unlock && _itemsKnown; }
+        }
+
+        /// <summary>
+        /// Whether a thing of the world, under the game's name, may be used right now: held, or
+        /// nothing is locked. Null: not a thing of the world. kind is character, weapon, tome or
+        /// map; a map counts from its first tier. Says nothing to the player.
+        /// </summary>
+        public bool? Usable(string kind, string? gameName)
+        {
+            lock (_gate)
+            {
+                string? name = _list.Resolve(kind, gameName);
+                if (name == null) return null;
+                return kind switch
+                {
+                    "character" => !Locking || Holds(_list.Characters[name].Item),
+                    "map" => RunProblem(gameName, 1) == null,
+                    _ => OfferAllowed(kind, gameName),
+                };
+            }
+        }
+
+        /// <summary>Whether this tier of a map may be played. Null: not a map of the world. Says nothing to the player.</summary>
+        public bool? TierUsable(string? gameMap, int tier)
+        {
+            lock (_gate)
+            {
+                if (_list.Resolve("map", gameMap) == null) return null;
+                return RunProblem(gameMap, tier) == null;
             }
         }
 
@@ -537,6 +631,7 @@ namespace MegabonkAP.Core
                     DeathLink = _deathLink,
                     Minibosses = _huntOn == true ? _minibosses : (int?)null,
                     TrapsWaiting = _trapsReady ? TrapsWaiting() : 0,
+                    Hints = _hints.ToList(),
                     Notes = _notes.ToList(),
                 };
             }
@@ -551,6 +646,7 @@ namespace MegabonkAP.Core
             public string? Character, Map, RunProblem, DeathLink;
             public IReadOnlyCollection<string> DoneChecks = Array.Empty<string>();
             public IReadOnlyDictionary<string, int> Held = new Dictionary<string, int>();
+            public IReadOnlyList<ServerHint> Hints = Array.Empty<ServerHint>();     // open hints, this slot's own checks first
             public IReadOnlyList<Note> Notes = Array.Empty<Note>();
         }
 
@@ -590,6 +686,7 @@ namespace MegabonkAP.Core
                 if (kept > _itemsActedOn) { _itemsActedOn = kept; SaveState(); }
                 _trapsReady = true;
             }
+            SayTrapSettings();
             _done = new HashSet<string>(_link.CheckedNames);
             _total = _link.TotalChecks;
             if (_list.MinibossHunt.Count > 0)
@@ -599,7 +696,40 @@ namespace MegabonkAP.Core
                 foreach (KeyValuePair<int, string> step in _list.MinibossHunt)
                     if (_done.Contains(step.Value) && step.Key > _minibosses) _minibosses = step.Key;
             }
+            ReadHints();
         }
+
+        /// <summary>
+        /// Take over the hints the server holds for this slot, and say the ones that are new. The
+        /// hints already there when the seed is first heard from are taken over quietly.
+        /// </summary>
+        private void ReadHints()
+        {
+            IReadOnlyList<ServerHint>? said = _link.Hints;
+            if (said == null) return;                           // the server has not answered yet
+            List<ServerHint> open = said
+                .Where(h => !h.Found && !(h.LocationIsMine && (_done.Contains(h.Location) || _sent.Contains(h.Location))))
+                .OrderBy(h => h.LocationIsMine ? 0 : 1)         // what this player can go and do comes first
+                .ToList();
+            if (_hintsKnown)
+            {
+                foreach (ServerHint hint in open.Where(h => !_hints.Contains(h)))
+                {
+                    string text = "Hint: " + HintText(hint);
+                    _log.Info(text);
+                    Tell(text);
+                }
+            }
+            _hints = open;
+            _hintsKnown = true;
+        }
+
+        /// <summary>A hint in a sentence: whose item, and where it is.</summary>
+        public static string HintText(ServerHint hint) =>
+            hint.ItemIsMine && hint.LocationIsMine ? $"your {hint.Item} is on your own check '{hint.Location}'."
+            : hint.LocationIsMine ? $"{hint.Receiver}'s {hint.Item} is on your check '{hint.Location}'."
+            : hint.ItemIsMine ? $"your {hint.Item} is in {hint.Finder}'s world, at '{hint.Location}'."
+            : $"{hint.Receiver}'s {hint.Item} is in {hint.Finder}'s world, at '{hint.Location}'.";
 
         /// <summary>Checks earned and not yet taken by the server.</summary>
         public IReadOnlyCollection<string> Owed
@@ -726,6 +856,9 @@ namespace MegabonkAP.Core
                 _minibosses = _minibossesThisStart;
                 _itemsActedOn = 0;
                 _received = Array.Empty<string>();
+                _trapSettings.Clear();                      // the other seed's settings are not this one's
+                _hints.Clear();
+                _hintsKnown = false;
             }
             _trapsReady = false;                            // until this seed's own record has been read
             _session = session;

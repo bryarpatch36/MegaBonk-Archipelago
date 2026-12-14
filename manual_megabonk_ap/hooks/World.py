@@ -77,6 +77,15 @@ def after_create_regions(world: World, multiworld: MultiWorld, player: int):
 #       will create 5 items that are the "useful trap" class
 # {"Item Name": {ItemClassification.useful: 5}} <- You can also use the classification directly
 def before_create_items_all(item_config: dict[str, int|dict], world: World, multiworld: MultiWorld, player: int) -> dict[str, int|dict]:
+    # Megabonk: the YAML says how many of each kind of trap are in the pool (trap_count_<kind>, see
+    # make_data.py). An item that is switched off is here with a count of 0 ("traps: false" does
+    # that to every trap), and it must stay out whatever its trap_count says.
+    for name in list(item_config):
+        if not name.startswith("Trap - ") or not item_config[name]:
+            continue
+        option = "trap_count_" + name[len("Trap - "):].lower().replace(" ", "_")
+        if option in world.options_dataclass.type_hints:
+            item_config[name] = int(get_option_value(multiworld, player, option))
     return item_config
 
 # The item pool before place_item(_category) are processed, in case you want to see the raw item pool at that stage

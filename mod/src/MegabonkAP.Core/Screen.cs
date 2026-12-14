@@ -21,7 +21,7 @@ namespace MegabonkAP.Core
         private static readonly string[] UnityAssemblies =
         {
             "UnityEngine.CoreModule", "UnityEngine.UIModule", "UnityEngine.UI", "Unity.TextMeshPro",
-            "UnityEngine.TextRenderingModule", "UnityEngine.InputLegacyModule",
+            "UnityEngine.TextRenderingModule", "UnityEngine.InputLegacyModule", "UnityEngine.IMGUIModule",
         };
 
         private readonly ILog _log;
@@ -55,6 +55,18 @@ namespace MegabonkAP.Core
         /// its next turn. May be set from any thread.
         /// </summary>
         public string Corner { get => _corner; set => _corner = value ?? ""; }
+
+        /// <summary>What this panel is, for the log and for its object's name. The tracker is "Overlay".</summary>
+        public string Title { get; init; } = "Overlay";
+
+        /// <summary>Its place among the things drawn over the game: the higher one is in front.</summary>
+        public int Order { get; init; } = 30000;
+
+        /// <summary>How dark the panel behind the text is, from 0 (clear) to 1.</summary>
+        public float Opacity { get; init; } = 0.72f;
+
+        /// <summary>Milliseconds between two looks at whether the text has changed. 0: at every turn, for text that is being typed.</summary>
+        public int Every { get; init; } = 200;
 
         /// <summary>Whether the overlay's keys can be read; false until the first frame was seen.</summary>
         public bool KeyWorks => _keyDown != null;
@@ -111,7 +123,7 @@ namespace MegabonkAP.Core
                 CheckKey();
                 long now = Environment.TickCount64;
                 if (now < _nextLook) return;
-                _nextLook = now + 200;
+                _nextLook = now + Every;
 
                 string text = _text;
                 string corner = _corner;
@@ -139,9 +151,9 @@ namespace MegabonkAP.Core
                 if (++_builds >= 3)
                 {
                     _dead = true;
-                    _log.Warn($"Overlay: switched off after three failures. The last: {cause.GetType().Name}: {cause.Message}");
+                    _log.Warn($"{Title}: switched off after three failures. The last: {cause.GetType().Name}: {cause.Message}");
                 }
-                else _log.Warn($"Overlay: {cause.GetType().Name}: {cause.Message}. Trying again.");
+                else _log.Warn($"{Title}: {cause.GetType().Name}: {cause.Message}. Trying again.");
             }
         }
 
@@ -154,13 +166,13 @@ namespace MegabonkAP.Core
             Type imageType = Need("UnityEngine.UI.Image");
             Type labelType = Need("TMPro.TextMeshProUGUI");
 
-            object root = Activator.CreateInstance(gameObject, "MegabonkAP Overlay")
+            object root = Activator.CreateInstance(gameObject, "MegabonkAP " + Title)
                 ?? throw new InvalidOperationException("a GameObject could not be made");
             CallStatic(Need("UnityEngine.Object"), "DontDestroyOnLoad", root);
 
             object canvas = Add(root, canvasType);
             Set(canvas, "renderMode", 0);               // ScreenSpaceOverlay: drawn over everything, no camera needed
-            Set(canvas, "sortingOrder", 30000);
+            Set(canvas, "sortingOrder", Order);
             Type? scaler = _finder.Find("UnityEngine.UI.CanvasScaler");
             if (scaler != null)
             {
@@ -171,12 +183,12 @@ namespace MegabonkAP.Core
                     Set(s, "referenceResolution", Vector2(1920f, 1080f));
                     Set(s, "matchWidthOrHeight", 1f);
                 }
-                catch (Exception problem) { _log.Info($"Overlay: no scaling with the screen size ({Inner(problem).Message})."); }
+                catch (Exception problem) { _log.Info($"{Title}: no scaling with the screen size ({Inner(problem).Message})."); }
             }
 
             object panelObject = Activator.CreateInstance(gameObject, "Panel")!;
             object image = Add(panelObject, imageType);
-            Set(image, "color", Color(0.05f, 0.07f, 0.1f, 0.72f));
+            Set(image, "color", Color(0.05f, 0.07f, 0.1f, Math.Clamp(Opacity, 0f, 1f)));
             Set(image, "raycastTarget", false);
             object panel = Get(image, "rectTransform");
             Call(panel, "SetParent", Get(root, "transform"), false);
@@ -201,7 +213,7 @@ namespace MegabonkAP.Core
             _panel = panel;
             _label = label;
             _placed = null;                             // Pump puts it in its corner next
-            _log.Info("Overlay: on screen.");
+            _log.Info($"{Title}: on screen.");
         }
 
         /// <summary>Put the panel at an edge of the screen: it grows away from that edge as the text gets longer.</summary>
@@ -250,9 +262,9 @@ namespace MegabonkAP.Core
                 object? fonts = find?.MakeGenericMethod(fontType).Invoke(null, null);
                 object? font = Dyn.Items(fonts).FirstOrDefault(f => f != null);
                 if (font != null) Set(label, "font", font);
-                else _log.Info("Overlay: the game has no font loaded yet; the text may not show until it has.");
+                else _log.Info($"{Title}: the game has no font loaded yet; the text may not show until it has.");
             }
-            catch (Exception problem) { _log.Info($"Overlay: no font could be borrowed ({Inner(problem).Message})."); }
+            catch (Exception problem) { _log.Info($"{Title}: no font could be borrowed ({Inner(problem).Message})."); }
         }
 
         /// <summary>Where on the screen a corner's name puts the panel: 0 to 1 from the left, and from the bottom.</summary>
@@ -292,7 +304,7 @@ namespace MegabonkAP.Core
                             }
                             catch (Exception problem)
                             {
-                                _log.Warn($"Overlay: '{alternative}' is not a key the game knows ({Inner(problem).Message}).");
+                                _log.Warn($"{Title}: '{alternative}' is not a key the game knows ({Inner(problem).Message}).");
                             }
                         }
                     }
@@ -304,13 +316,13 @@ namespace MegabonkAP.Core
                     if (_keyDown == null || _keyHeld == null)
                     {
                         _keyDown = null;
-                        _log.Warn("Overlay: the game has no key input to read; change the view with Mode in the settings file.");
+                        _log.Warn($"{Title}: the game has no key input to read; change the view with Mode in the settings file.");
                     }
                 }
                 catch (Exception problem)
                 {
                     _keyDown = null;
-                    _log.Warn($"Overlay: keys cannot be read ({Inner(problem).Message}); change the view with Mode in the settings file.");
+                    _log.Warn($"{Title}: keys cannot be read ({Inner(problem).Message}); change the view with Mode in the settings file.");
                 }
             }
             if (_keyDown == null || _keyHeld == null) return;
@@ -329,7 +341,7 @@ namespace MegabonkAP.Core
             catch (Exception problem)
             {
                 _keyDown = null;
-                _log.Warn($"Overlay: reading the keys failed ({Inner(problem).Message}); change the view with Mode in the settings file.");
+                _log.Warn($"{Title}: reading the keys failed ({Inner(problem).Message}); change the view with Mode in the settings file.");
                 return;
             }
             if (pressed == null) return;
